@@ -1,0 +1,50 @@
+[project]
+name = "jsi-backend"
+version = "0.1.0"
+description = "Job Search Intelligence System - backend API, ingestion pipeline and evaluation engine"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.162,<0.163",
+    "uvicorn[standard]>=0.54,<0.55",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.15,<3",
+    "sqlalchemy>=2.0.59,<2.1",
+    "alembic>=1.20,<2",
+    "psycopg[binary]>=3.3,<4",
+    "structlog>=26.1",
+    "typer>=0.29,<0.30",
+    "tzdata>=2026.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<10",
+    "httpx2>=2.14,<3",
+    "ruff>=0.17,<0.18",
+]
+
+[project.scripts]
+jsi = "app.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N", "S", "DTZ"]
+ignore = ["S101"]  # assert is fine in tests
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: requires a running PostgreSQL (DATABASE_URL)"]

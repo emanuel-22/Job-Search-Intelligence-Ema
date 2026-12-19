@@ -1,0 +1,59 @@
+name: jsi
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jsi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jsi}
+      POSTGRES_DB: ${POSTGRES_DB:-jsi}
+    volumes:
+      # PostgreSQL 18 images store data under /var/lib/postgresql/<major>/docker
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jsi}:${POSTGRES_PASSWORD:-jsi}@db:5432/${POSTGRES_DB:-jsi}
+    volumes:
+      - ./data/private:/app/data/private
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
