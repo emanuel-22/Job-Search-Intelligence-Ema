@@ -5,6 +5,9 @@ import type { PostingList, PostingSummary } from "@/lib/api/postings";
 
 import { PostingsView } from "./postings-view";
 
+// The search panel has its own tests (search-panel.test.tsx) and its own requests.
+vi.mock("./search-panel", () => ({ SearchPanel: () => null }));
+
 // Fictitious data only.
 const summary: PostingSummary = {
   id: "11111111-1111-4111-8111-111111111111",

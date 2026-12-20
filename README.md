@@ -63,6 +63,29 @@ Formato del JSON: una lista de objetos con `text` o `html` y, opcionalmente, `ur
 
 Las vacantes se ordenan en tres pestañas: **Vacantes** (fecha confirmada por la fuente), **Fecha no verificada** (la mayoría de las importaciones manuales) y **Descartadas** (siempre reversibles).
 
+### Buscar vacantes en fuentes
+
+1. En http://127.0.0.1:3000/fuentes cargá las fuentes de ejemplo o agregá empresas pegando su página de empleos de Greenhouse, Lever o Ashby (por ejemplo `https://jobs.lever.co/empresa`).
+2. En /vacantes, **Buscar nuevas oportunidades**. Cada fuente busca desde su última búsqueda exitosa (la primera vez, los últimos 7 días) y se ve el progreso por fuente. Si una fuente falla, la próxima búsqueda vuelve a cubrir su período.
+3. Para mirar hacia atrás, **Buscar en un período personalizado** (no cambia el punto de partida de las búsquedas normales).
+
+Desde la terminal:
+
+```bash
+docker compose exec backend jsi sources seed-examples
+docker compose exec backend jsi sources add https://boards.greenhouse.io/empresa --label "Empresa"
+docker compose exec backend jsi search run                      # incremental
+docker compose exec backend jsi search run --from 2026-12-01 --to 2026-12-15 -s getonbrd
+```
+
+**Registro de career-ops.** Descargá un archivo de `employers/boards/<ats>/` de https://github.com/career-ops-hq/career-ops (licencia CC BY 4.0, autor Santiago Fernández de Valderrama y colaboradores) a `data/private/` e importá un subconjunto:
+
+```bash
+docker compose exec backend jsi sources import-registry data/private/greenhouse-a.ndjson --name acme
+```
+
+Cada fuente importada guarda la atribución, que se muestra en /fuentes. Sin filtros, se rechazan más de 50 tableros a la vez.
+
 ### Problemas frecuentes
 
 - **`/health/ready` responde `"database": "unreachable"`**: mirá `docker compose logs backend`. Si dice `password authentication failed`, el volumen de PostgreSQL se creó con otra contraseña (PostgreSQL sólo lee `POSTGRES_PASSWORD` la primera vez). Alineala con: `docker compose exec db psql -U jsi -d jsi -c "ALTER USER jsi WITH PASSWORD '<la de tu .env>'"`, o borrá el volumen con `docker compose down -v` (**borra los datos**).

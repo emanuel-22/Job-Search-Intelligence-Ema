@@ -16,12 +16,13 @@ dependencies = [
     "typer>=0.29,<0.30",
     "tzdata>=2026.6",
     "pyyaml>=6.0",
+    # HTTP client for public job APIs (MockTransport lets tests replay recorded responses).
+    "httpx2>=2.14,<3",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2,<10",
-    "httpx2>=2.14,<3",
     "ruff>=0.17,<0.18",
 ]
 

@@ -1,12 +1,19 @@
-"""Discovery REST endpoints: manual import, posting list/detail, discard and restore."""
+"""Discovery REST endpoints.
+
+- `/api/v1/postings`: manual import, list/detail, discard and restore.
+- `/api/v1/search-runs`: start an on-demand search (202, runs in the background) and poll it.
+- `/api/v1/sources`: the watchlist (boards and searches the search reads).
+"""
 
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db import get_session
+from app.modules.discovery.runner import execute_run
 from app.modules.discovery.schemas import (
     DiscardIn,
     IngestResultOut,
@@ -15,8 +22,15 @@ from app.modules.discovery.schemas import (
     PostingDetailOut,
     PostingListOut,
     PostingView,
+    SearchRunIn,
+    SearchRunOut,
+    SourceCreateIn,
+    SourceOut,
+    SourceUpdateIn,
 )
+from app.modules.discovery.search import SearchService
 from app.modules.discovery.service import DiscoveryService, IngestResult
+from app.modules.discovery.sources import SourceService
 
 router = APIRouter(prefix="/api/v1/postings", tags=["discovery"])
 
@@ -76,3 +90,88 @@ def discard_posting(
 @router.post("/{posting_id}/restore", response_model=PostingDetailOut)
 def restore_posting(posting_id: uuid.UUID, service: Service) -> PostingDetailOut:
     return service.restore(posting_id)
+
+
+# --- search runs ----------------------------------------------------------------------------
+
+search_router = APIRouter(prefix="/api/v1/search-runs", tags=["search"])
+Launcher = Callable[[BackgroundTasks, uuid.UUID], None]
+
+
+def get_search_service(session: Annotated[Session, Depends(get_session)]) -> SearchService:
+    return SearchService(session)
+
+
+def get_launcher() -> Launcher:
+    """How a created run gets executed. Tests override it to run synchronously or not at all."""
+
+    def launch(tasks: BackgroundTasks, run_id: uuid.UUID) -> None:
+        tasks.add_task(execute_run, run_id)
+
+    return launch
+
+
+Searches = Annotated[SearchService, Depends(get_search_service)]
+
+
+@search_router.post("", response_model=SearchRunOut, status_code=status.HTTP_202_ACCEPTED)
+def start_search(
+    body: SearchRunIn,
+    searches: Searches,
+    tasks: BackgroundTasks,
+    launch: Annotated[Launcher, Depends(get_launcher)],
+) -> SearchRunOut:
+    run = searches.start(body)
+    launch(tasks, run.id)
+    return run
+
+
+@search_router.get("", response_model=list[SearchRunOut])
+def list_searches(
+    searches: Searches, limit: Annotated[int, Query(ge=1, le=100)] = 20
+) -> list[SearchRunOut]:
+    return searches.list_runs(limit)
+
+
+@search_router.get("/{run_id}", response_model=SearchRunOut)
+def get_search(run_id: uuid.UUID, searches: Searches) -> SearchRunOut:
+    return searches.get(run_id)
+
+
+# --- sources (watchlist) --------------------------------------------------------------------
+
+sources_router = APIRouter(prefix="/api/v1/sources", tags=["sources"])
+
+
+def get_source_service(session: Annotated[Session, Depends(get_session)]) -> SourceService:
+    return SourceService(session)
+
+
+Sources = Annotated[SourceService, Depends(get_source_service)]
+
+
+@sources_router.get("", response_model=list[SourceOut])
+def list_sources(sources: Sources) -> list[SourceOut]:
+    return sources.list()
+
+
+@sources_router.post("", response_model=SourceOut, status_code=status.HTTP_201_CREATED)
+def add_source(body: SourceCreateIn, sources: Sources) -> SourceOut:
+    return sources.add(body)
+
+
+@sources_router.post("/seed-examples", response_model=list[SourceOut])
+def seed_example_sources(sources: Sources) -> list[SourceOut]:
+    sources.seed_examples()
+    return sources.list()
+
+
+@sources_router.patch("/{key}", response_model=SourceOut)
+def update_source(key: str, body: SourceUpdateIn, sources: Sources) -> SourceOut:
+    return sources.update(key, body)
+
+
+@sources_router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_source(key: str, sources: Sources) -> Response:
+    sources.delete(key)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

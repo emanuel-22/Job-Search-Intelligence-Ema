@@ -1,8 +1,18 @@
 """Domain errors. Services raise these; the API layer maps them to HTTP status codes."""
 
+from typing import Any
+
 
 class DomainError(Exception):
-    """Base class for expected, user-facing errors."""
+    """Base class for expected, user-facing errors.
+
+    `extra` holds machine-readable context returned next to `detail` in the JSON response
+    (e.g. the id of the search run that is already active).
+    """
+
+    def __init__(self, message: str, **extra: Any) -> None:
+        super().__init__(message)
+        self.extra = extra
 
 
 class NotFoundError(DomainError):

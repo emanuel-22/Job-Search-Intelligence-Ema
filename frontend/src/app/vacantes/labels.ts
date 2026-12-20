@@ -1,5 +1,6 @@
 /** Spanish UI labels for discovery values (kept apart so components stay readable). */
 import type { DateConfidence, IngestResult, PostingView, WorkMode } from "@/lib/api/postings";
+import type { RunSource, RunSourceStatus, RunStatus } from "@/lib/api/search";
 
 export const VIEW_LABELS: Record<PostingView, string> = {
   active: "Vacantes",
@@ -68,4 +69,43 @@ export function formatSalary(p: {
   const period =
     p.salary_period === "monthly" ? " / mes" : p.salary_period === "yearly" ? " / año" : "";
   return `${p.salary_currency ?? ""} ${range}${period}`.trim();
+}
+
+export function formatDateTime(value: string | null): string {
+  return value
+    ? new Date(value).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })
+    : "";
+}
+
+export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
+  queued: "En cola",
+  running: "Buscando…",
+  succeeded: "Búsqueda completada",
+  partial: "Completada con errores en algunas fuentes",
+  failed: "La búsqueda falló",
+  interrupted: "Interrumpida",
+};
+
+export const RUN_SOURCE_STATUS_LABELS: Record<RunSourceStatus, string> = {
+  pending: "Pendiente",
+  running: "Buscando…",
+  succeeded: "Lista",
+  failed: "Falló",
+  skipped: "Omitida",
+};
+
+/** Explains why a source was skipped or failed. Technical errors are shown as they come. */
+export function sourceNote(s: Pick<RunSource, "status" | "error">): string {
+  const error = s.error ?? "";
+  if (s.status === "skipped") {
+    if (error.includes("disabled")) return "Omitida: la fuente está deshabilitada.";
+    const hours = error.match(/less than ([\d.]+) h/);
+    if (hours) {
+      return `Omitida: se consultó hace menos de ${hours[1]} h (límite de uso de la fuente).`;
+    }
+    if (error === "interrupted") return "Omitida: la búsqueda se interrumpió.";
+    return `Omitida: ${error}`;
+  }
+  if (error === "interrupted") return "Interrumpida antes de terminar.";
+  return `Error: ${error} (se reintentará el mismo período en la próxima búsqueda).`;
 }

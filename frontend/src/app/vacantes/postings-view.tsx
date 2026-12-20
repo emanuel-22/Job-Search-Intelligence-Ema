@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/postings";
 
 import { ImportForm } from "./import-form";
+import { SearchPanel } from "./search-panel";
 import {
   CHANGE_LABELS,
   CONFIDENCE_LABELS,
@@ -63,10 +64,12 @@ export function PostingsView() {
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">Vacantes</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Importación manual, normalización y detección de duplicados. La búsqueda automática en
-          fuentes llega en la Iteración 3.
+          Buscá en las fuentes configuradas o importá vacantes a mano. Todo pasa por la misma
+          normalización y detección de duplicados.
         </p>
       </header>
+
+      <SearchPanel onFinished={load} />
 
       <ImportForm onImported={load} />
 

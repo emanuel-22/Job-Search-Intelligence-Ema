@@ -63,6 +63,7 @@ class PreparedPosting:
     date_confidence: str
     date_source: str
     source_updated_at: datetime | None
+    declared_seniority: str | None = None
     # Derived:
     company_normalized: str | None = None
     title_normalized: str = ""
@@ -73,6 +74,24 @@ class PreparedPosting:
     fingerprint: str = ""
     content_hash: str = ""
     apply_channel: str = "unknown"
+
+
+MAX_EXTERNAL_ID = 200
+
+
+def clip(value: str | None, limit: int) -> str | None:
+    """Fit free text into a bounded column (e.g. a board listing 40 allowed countries)."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    return value if len(value) <= limit else value[: limit - 1].rstrip(" ,;/") + "…"
+
+
+def bounded_id(value: str | None) -> str | None:
+    """Identifiers are never truncated (two cut ids could collide): long ones are hashed."""
+    if value is None or len(value) <= MAX_EXTERNAL_ID:
+        return value
+    return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def prepare(candidate: PostingCandidate) -> PreparedPosting:
@@ -101,12 +120,12 @@ def prepare(candidate: PostingCandidate) -> PreparedPosting:
     apply_email = candidate.apply_email or next(iter(find_emails(text)), None)
 
     prepared = PreparedPosting(
-        external_id=candidate.external_id,
+        external_id=bounded_id(candidate.external_id),
         title=candidate.title.strip(),
-        company_name_raw=(candidate.company or "").strip() or None,
-        location=(candidate.location or "").strip() or None,
+        company_name_raw=clip(candidate.company, 300),
+        location=clip(candidate.location, 300),
         work_mode=work_mode,
-        employment_type=candidate.employment_type,
+        employment_type=clip(candidate.employment_type, 64),
         description=text,
         url=candidate.url or apply_url,
         apply_url=apply_url,
@@ -115,6 +134,7 @@ def prepare(candidate: PostingCandidate) -> PreparedPosting:
         date_confidence=candidate.date_confidence,
         date_source=candidate.date_source,
         source_updated_at=candidate.source_updated_at,
+        declared_seniority=candidate.seniority,
         **salary_fields,  # type: ignore[arg-type]
     )
     return derive(prepared)
@@ -129,7 +149,7 @@ def derive(p: PreparedPosting) -> PreparedPosting:
         p,
         company_normalized=company_normalized or None,
         title_normalized=title_normalized,
-        seniority=detect_seniority(p.title),
+        seniority=p.declared_seniority or detect_seniority(p.title),
         location_normalized=location_normalized,
         canonical_url=identity.canonical_url if identity else None,
         link_key=identity.link_key if identity else None,

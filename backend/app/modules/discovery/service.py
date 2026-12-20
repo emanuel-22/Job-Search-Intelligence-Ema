@@ -35,6 +35,7 @@ from app.modules.discovery.pipeline import (
     CONFIDENCE_RANK,
     CONTENT_FIELDS,
     PreparedPosting,
+    bounded_id,
     derive,
     prepare,
 )
@@ -46,6 +47,7 @@ from app.modules.discovery.schemas import (
     IngestOutcome,
     ManualImportIn,
     MatchedBy,
+    PostingCandidate,
     PostingDetailOut,
     PostingListOut,
     PostingSummaryOut,
@@ -104,10 +106,13 @@ class DiscoveryService:
         adapter: SourceAdapter,
         item: RawItem,
         search_run_id: uuid.UUID | None = None,
+        candidate: PostingCandidate | None = None,
     ) -> IngestResult:
+        """Store one raw item and merge it into the postings. `candidate` skips re-parsing."""
         now = self.clock.now()
         raw = self._store_raw(source, item)
-        candidate = adapter.parse(item, ParseContext(now=now, timezone=self.timezone))
+        if candidate is None:
+            candidate = adapter.parse(item, self.parse_context())
         prepared = prepare(candidate)
         company = self._company_for(prepared)
 
@@ -169,6 +174,9 @@ class DiscoveryService:
             title=posting.title,
         )
 
+    def parse_context(self) -> ParseContext:
+        return ParseContext(now=self.clock.now(), timezone=self.timezone)
+
     def _store_raw(self, source: Source, item: RawItem) -> RawDocument:
         canonical = json.dumps(item.payload, sort_keys=True, ensure_ascii=False)
         digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -176,7 +184,7 @@ class DiscoveryService:
         if raw is None:
             raw = RawDocument(
                 source_id=source.id,
-                external_id=item.external_id,
+                external_id=bounded_id(item.external_id),
                 url=item.url,
                 content_hash=digest,
                 fetched_at=self.clock.now(),
@@ -204,11 +212,27 @@ class DiscoveryService:
         if p.link_key and (found := self.repo.find_by_link_key(p.link_key)):
             return found, "link"
         # Without a company the fingerprint is too weak (two recruiters, same generic title).
-        if p.company_normalized and (found := self.repo.find_by_fingerprint(p.fingerprint)):
-            return found, "fingerprint"
-        if found := self.repo.find_by_content_hash(p.content_hash):
+        if p.company_normalized:
+            found = self.repo.find_by_fingerprint(p.fingerprint)
+            if found is not None and self._may_be_same(found, source, p):
+                return found, "fingerprint"
+        found = self.repo.find_by_content_hash(p.content_hash)
+        if found is not None and self._may_be_same(found, source, p):
             return found, "content"
         return None, None
+
+    def _may_be_same(self, found: JobPosting, source: Source, p: PreparedPosting) -> bool:
+        """Weak matches (fingerprint, content) never join postings with distinct identities.
+
+        Companies often publish the same title several times (another team, another opening):
+        two different ATS ids, or two different ids from the same source, are two postings.
+        """
+        both_strong = _link_strength(p.link_key) == 2 == _link_strength(found.link_key)
+        if both_strong and p.link_key != found.link_key:
+            return False
+        return not (
+            p.external_id and self.repo.has_other_external_id(found.id, source.id, p.external_id)
+        )
 
     def _create(self, source: Source, p: PreparedPosting, company: Company | None) -> JobPosting:
         now = self.clock.now()

@@ -44,7 +44,7 @@ Limitación común: hay que saber **qué empresas seguir** (lista configurable, 
 | Fuente | Endpoint | Tipo | Fecha | Enlace | Condiciones de uso | Relevancia | Cuándo |
 |---|---|---|---|---|---|---|---|
 | **GetOnBoard** | `getonbrd.com/api/v0/search/jobs?query=…` (pública, gratuita, sin clave) | `search` | `published_at` ✔ | URL de la vacante (a menudo se postula en GetOnBoard) | Términos §7.1: pueden limitar o bloquear el acceso | **Alta**: LatAm, tech, trae modalidad, seniority y salario ✔ | **MVP** |
-| **Himalayas** | `himalayas.app/jobs/api` | `feed` | `pubDate` ✔ | `applicationLink` ✔ (usarlo sin modificar) | Atribución; términos de API | Media-alta: remoto con restricción por ubicación/zona horaria | **MVP** |
+| **Himalayas** | `himalayas.app/jobs/api/search?q=…&sort=recent&country=AR` o `&worldwide=true` (20 por página; el feed general tiene más de 120.000 avisos, por eso se usa la búsqueda) | `search` | `pubDate` ✔ | `applicationLink` ✔ (usarlo sin modificar) | Atribución; términos de API | Media-alta: remoto con restricción por ubicación/zona horaria | **MVP** |
 | **Remotive** | `remotive.com/api/remote-jobs` | `feed` | `publication_date` ✔ | `url` ✔ | Atribución + enlace a Remotive; **≤ 4 consultas/día**; vacantes con **24 h de demora** ✔ | Media: remoto | **MVP** |
 | **Jobicy** | `jobicy.com/api/v2/remote-jobs` | `feed` | ⚠ | ⚠ | Atribución; ~1 consulta/hora ⚠ | Media: remoto | R1 |
 | **Remote OK** | `remoteok.com/api` | `feed` | ⚠ | ⚠ | Atribución y enlace al original ⚠ | Media: remoto | R1 |
@@ -101,7 +101,18 @@ Ejemplo inicial para probar los adaptadores; el usuario la reemplaza por las emp
 
 No usan Greenhouse/Lever con esos nombres (404): Mercado Libre, Globant, Ualá, Tiendanube, Bitso, Rappi, Satellogic, Toptal. Para empresas así se usará la importación manual o el JSON-LD de su portal (R1).
 
-Búsquedas de ejemplo en GetOnBoard: `python`, `fastapi`, `analista funcional`, `inteligencia artificial`, `project manager`, filtradas por modalidad remota o Argentina.
+Búsquedas de ejemplo (implementadas con `jsi sources seed-examples` o el botón de /fuentes, a partir de los roles objetivo del perfil):
+- GetOnBoard: `analista funcional`, `business analyst`, `product owner`, `scrum master`, `project manager`, `qa analyst` (hasta 3 páginas de 100 por búsqueda; se corta al llegar a avisos anteriores a la ventana).
+- Himalayas: `business analyst`, `product owner`, `scrum master`, `project manager`, en Argentina y en todo el mundo (hasta 2 páginas).
+- Remotive: listado general, como máximo cada 6 h, con 48 h extra de ventana.
+
+### 4.2 Supuestos a verificar
+
+- **Salarios de GetOnBoard:** la documentación de la API no se pudo leer (se carga con JavaScript). Se asume USD bruto mensual, como muestra el sitio. Confirmarlo antes de usar el salario en filtros excluyentes (Iteración 4).
+
+### 4.3 Comportamiento del cliente HTTP
+
+User-Agent genérico sin datos personales (`JSIS/0.1 (personal single-user job search; public APIs only)`), pausa de 0,5 s entre llamadas, hasta 2 reintentos con espera exponencial ante 429/5xx/timeouts (respeta `Retry-After`, máximo 60 s). 404/410 → la fuente falla con "no existe" y su cursor no avanza. Una búsqueda completa con las fuentes de ejemplo hace unas 30 llamadas.
 
 ## 5. Alertas por email (R1)
 

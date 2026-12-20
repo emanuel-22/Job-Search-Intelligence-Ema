@@ -6,6 +6,8 @@ Pipeline tables:
 - `job_postings`: the canonical posting; one row per real-world vacancy.
 - `job_sightings`: every time a source showed us a posting (multi-source dedup + traceability).
 - `posting_discards`: why a posting was discarded; reversible (`reverted_at`).
+- `source_sync_state`: the per-source cursor of the incremental search (ADR-0011).
+- `search_runs` / `search_run_sources`: each on-demand search and its per-source progress.
 """
 
 import uuid
@@ -25,6 +27,11 @@ DATE_CONFIDENCES = ("confirmed", "estimated", "unknown")
 DATE_SOURCES = ("api_field", "structured_data", "relative_text", "user_input", "none")
 POSTING_STATUSES = ("open", "closed", "discarded")
 LINK_STATUSES = ("ok", "invalid", "unchecked")
+RUN_MODES = ("incremental", "custom")
+RUN_TRIGGERS = ("manual", "scheduled")
+RUN_STATUSES = ("queued", "running", "succeeded", "partial", "failed", "interrupted")
+ACTIVE_RUN_STATUSES = ("queued", "running")
+RUN_SOURCE_STATUSES = ("pending", "running", "succeeded", "failed", "skipped")
 SIGHTING_CHANGES = ("new", "updated", "unchanged", "reposted")
 MATCHED_BY = ("external_id", "link", "fingerprint", "content")
 DISCARD_REASONS = (
@@ -148,6 +155,7 @@ class JobPosting(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(16), server_default="open")
     link_status: Mapped[str] = mapped_column(String(16), server_default="unchecked")
     missing_snapshot_count: Mapped[int] = mapped_column(server_default=text("0"))
+    link_checked_at: Mapped[datetime | None]
 
     company: Mapped["Company | None"] = relationship(lazy="joined")
     source: Mapped["Source"] = relationship(lazy="joined")
@@ -169,8 +177,9 @@ class JobSighting(Base):
     )
     source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"))
     raw_document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("raw_documents.id"))
-    # FK to search_runs is added in Iteration 3, when that table exists.
-    search_run_id: Mapped[uuid.UUID | None]
+    search_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("search_runs.id", ondelete="SET NULL")
+    )
     external_id: Mapped[str | None] = mapped_column(String(200))
     source_url: Mapped[str | None] = mapped_column(Text)
     seen_at: Mapped[datetime]
@@ -202,3 +211,83 @@ class PostingDiscard(Base):
     rule_ref: Mapped[str | None] = mapped_column(String(64))
     discarded_at: Mapped[datetime]
     reverted_at: Mapped[datetime | None]
+
+
+class SourceSyncState(Base):
+    """Cursor of the incremental search: it only moves forward when the source succeeds."""
+
+    __tablename__ = "source_sync_state"
+
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
+    )
+    last_success_window_end: Mapped[datetime | None]
+    last_attempt_at: Mapped[datetime | None]
+    last_success_at: Mapped[datetime | None]
+    consecutive_failures: Mapped[int] = mapped_column(server_default=text("0"))
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class SearchRun(TimestampMixin, Base):
+    __tablename__ = "search_runs"
+    __table_args__ = (
+        CheckConstraint(_in("mode", RUN_MODES), name="mode_allowed"),
+        CheckConstraint(_in("trigger", RUN_TRIGGERS), name="trigger_allowed"),
+        CheckConstraint(_in("status", RUN_STATUSES), name="status_allowed"),
+        # Mutual exclusion at the database level: at most one queued/running search.
+        Index(
+            "uq_search_runs_single_active",
+            text("(true)"),
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    trigger: Mapped[str] = mapped_column(String(16))
+    mode: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    custom_from: Mapped[datetime | None]
+    custom_to: Mapped[datetime | None]
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    heartbeat_at: Mapped[datetime | None]
+    totals: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    error_summary: Mapped[str | None] = mapped_column(Text)
+
+    sources: Mapped[list["SearchRunSource"]] = relationship(
+        order_by="SearchRunSource.position", lazy="selectin"
+    )
+
+
+class SearchRunSource(Base):
+    __tablename__ = "search_run_sources"
+    __table_args__ = (CheckConstraint(_in("status", RUN_SOURCE_STATUSES), name="status_allowed"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    search_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("search_runs.id", ondelete="CASCADE"), index=True
+    )
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
+    window_start: Mapped[datetime]
+    window_end: Mapped[datetime]
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    api_calls: Mapped[int] = mapped_column(server_default=text("0"))
+    fetched: Mapped[int] = mapped_column(server_default=text("0"))
+    out_of_window: Mapped[int] = mapped_column(server_default=text("0"))
+    new_postings: Mapped[int] = mapped_column(server_default=text("0"))
+    updated: Mapped[int] = mapped_column(server_default=text("0"))
+    reposted: Mapped[int] = mapped_column(server_default=text("0"))
+    duplicates: Mapped[int] = mapped_column(server_default=text("0"))
+    discarded: Mapped[int] = mapped_column(server_default=text("0"))
+    unconfirmed_date: Mapped[int] = mapped_column(server_default=text("0"))
+    closed: Mapped[int] = mapped_column(server_default=text("0"))
+    errors: Mapped[int] = mapped_column(server_default=text("0"))
+    duration_ms: Mapped[int | None]
+    error: Mapped[str | None] = mapped_column(Text)
+
+    source: Mapped["Source"] = relationship(lazy="joined")

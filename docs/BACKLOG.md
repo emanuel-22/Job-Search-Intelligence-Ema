@@ -21,15 +21,15 @@
 - [x] US-2.2 Normalizar empresa, puesto, ubicación y modalidad.
 - [x] US-2.3 Detectar duplicados y enlaces equivalentes.
 - [x] US-2.4 Clasificar fechas (publicación, actualización, republicación) y su confianza.
-- [x] US-2.5 Detectar contenido que no es una vacante y registrar el motivo de descarte (reversible). *También detecta textos que indican búsqueda cerrada. El cierre por ausencia en 2 fotos (CA-QUAL-3) y la verificación de enlaces 404/410 van con las fuentes automáticas (Iteración 3).*
+- [x] US-2.5 Detectar contenido que no es una vacante y registrar el motivo de descarte (reversible). *También detecta textos que indican búsqueda cerrada. El cierre por ausencia en 2 fotos (CA-QUAL-3) y la verificación de enlaces 404/410 se implementaron en la Iteración 3.*
 
 ### E3 — Discovery: búsqueda bajo demanda (Iteración 3)
-- US-3.1 Botón "Buscar nuevas oportunidades" que busca desde la última ejecución exitosa de cada fuente.
-- US-3.2 Ver el progreso por fuente y el resultado de cada búsqueda.
-- US-3.3 Búsqueda por período personalizado.
-- US-3.4 Adaptadores GetOnBoard, Greenhouse, Lever, Ashby, Himalayas, Remotive con lista de seguimiento configurable.
-- US-3.5 Detectar vacantes cerradas y enlaces inválidos.
-- US-3.6 Armar la lista de seguimiento importando un subconjunto del registro de empleadores de career-ops (CC BY 4.0, con atribución) y startups de Startups Argentina con ATS detectado.
+- [x] US-3.1 Botón "Buscar nuevas oportunidades" que busca desde la última ejecución exitosa de cada fuente. *También `jsi search run`.*
+- [x] US-3.2 Ver el progreso por fuente y el resultado de cada búsqueda. *Panel en /vacantes con sondeo cada 2 s e historial.*
+- [x] US-3.3 Búsqueda por período personalizado. *Máximo 90 días; no mueve cursores.*
+- [x] US-3.4 Adaptadores GetOnBoard, Greenhouse, Lever, Ashby, Himalayas, Remotive con lista de seguimiento configurable. *Página /fuentes: agregar por URL de empleos, habilitar, editar búsquedas, eliminar.*
+- [x] US-3.5 Detectar vacantes cerradas y enlaces inválidos. *Cierre por ausencia en 2 fotos exitosas; verificación de hasta 30 enlaces Greenhouse/Lever por búsqueda con sus APIs oficiales.*
+- [~] US-3.6 Armar la lista de seguimiento importando un subconjunto del registro de empleadores de career-ops (CC BY 4.0, con atribución) y startups de Startups Argentina con ATS detectado. *career-ops: `jsi sources import-registry` sobre un archivo descargado. Startups Argentina: por ahora sólo agregando la URL de empleos de cada startup; la detección automática del ATS a partir del sitio pasa a R1.*
 
 ### E4 — Job Matching (Iteración 4)
 - US-4.1 Filtros excluyentes según mis preferencias, con motivo.

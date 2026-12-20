@@ -67,12 +67,12 @@ Reglas de validación ("nada se inventa"):
 
 ## Job Discovery
 
-> **Implementado en la Iteración 2** (`backend/app/modules/discovery/`): `sources`, `raw_documents`, `companies`, `company_aliases`, `job_postings`, `job_sightings`, `posting_discards`. Las tablas usan nombres en plural, como las del perfil. `source_sync_state`, `search_run`, `search_run_source`, `job_requirement` y `job_skill` llegan en las iteraciones 3 y 4.
+> **Implementado en la Iteración 2** (`backend/app/modules/discovery/`): `sources`, `raw_documents`, `companies`, `company_aliases`, `job_postings`, `job_sightings`, `posting_discards`. Las tablas usan nombres en plural, como las del perfil. **Iteración 3:** `source_sync_state`, `search_runs`, `search_run_sources`, `job_postings.link_checked_at` y la FK `job_sightings.search_run_id`. `job_requirement` y `job_skill` llegan en la Iteración 4.
 >
 > Diferencias con el diseño:
 > - `job_postings.link_key`: identidad del enlace (`greenhouse:<id>`, `lever:<empresa>/<uuid>`, `ashby:<board>/<uuid>`, `linkedin:<id>`, `getonbrd:<slug>` o `url:<url canónica>`), además de `canonical_url`.
 > - `job_postings.source_id` (fuente de origen) y `content_hash` (hash de los campos de contenido, para detectar actualizaciones).
-> - `job_sightings.matched_by` (`external_id` / `link` / `fingerprint` / `content`): explica por qué se consideró la misma vacante. `search_run_id` es nulo en importaciones manuales; su FK se agrega en la Iteración 3.
+> - `job_sightings.matched_by` (`external_id` / `link` / `fingerprint` / `content`): explica por qué se consideró la misma vacante. `search_run_id` es nulo en importaciones manuales (FK con `ON DELETE SET NULL`).
 > - La migración crea la fuente `manual` (kind `import`).
 
 | Tabla | Campos principales |
@@ -99,6 +99,19 @@ Reglas de validación ("nada se inventa"):
 | `search_run_source` | search_run_id, source_id, status (pending / running / succeeded / failed / skipped), window_start, window_end, attempts, fetched, new_postings, updated, reposted, duplicates, discarded, unconfirmed_date, errors, duration_ms, api_calls |
 
 \* `scheduled` reservado para el futuro.
+
+Implementación (Iteración 3):
+- No hay `requested_sources[]`: las fuentes de una búsqueda quedan en sus filas de `search_run_sources` (con `position`).
+- `search_run_sources` agrega `started_at`, `finished_at`, `out_of_window` (ítems nuevos publicados antes de la ventana), `closed` y `error`.
+- `totals` suma los contadores de las fuentes más `sources_failed`, `sources_skipped`, `links_checked`, `links_invalid` y `link_api_calls`.
+- Exclusión mutua: índice único parcial `uq_search_runs_single_active` **y** `pg_try_advisory_lock` durante la ejecución (API y CLI no pueden buscar a la vez).
+- Un hilo actualiza `heartbeat_at` cada 15 s; una búsqueda activa sin heartbeat por más de 90 s pasa a `interrupted` (al iniciar el backend o al pedir una búsqueda nueva).
+
+Reglas del cursor (`source_sync_state.last_success_window_end`):
+- Sólo avanza si la fuente termina bien y la búsqueda es incremental. Si algún ítem no pudo guardarse, el cursor se queda en la fecha de publicación del primero de ellos, para volver a leerlo.
+- Ventana: primera vez `[inicio − 7 días − extra, inicio)`; después `[cursor − 60 min − extra, inicio)`, con `extra = config.extra_lookback_hours` (Remotive: 48 h por su demora de 24 h).
+- `config.min_interval_hours` omite la fuente si se consultó hace menos (Remotive: 6 h).
+- Ítem ya conocido (misma fuente + `external_id`) y sin cambios: sólo actualiza `last_seen_at` (no crea un avistamiento por búsqueda). Conocido con cambios: pasa por el pipeline. Desconocido y publicado antes de la ventana: se omite (`out_of_window`).
 
 ### Fechas (ADR-0015)
 
@@ -128,6 +141,8 @@ Reglas de fusión (Iteración 2):
 - Una fecha `confirmed` posterior en más de 1 día a la publicación original → `reposted_at` (republicación). Una fecha de mayor confianza para la misma publicación sólo mejora el registro.
 - Si una regla había descartado la vacante como `not_a_job` y la nueva aparición sí pasa las reglas, el descarte se revierte y el contenido nuevo reemplaza al anterior. Los descartes `manual` nunca se revierten solos.
 - Si estaba `closed` y vuelve a aparecer abierta → se reabre como republicada.
+- (Iteración 3) Las coincidencias débiles (fingerprint, contenido) nunca unen dos vacantes con IDs de ATS distintos ni con distinto `external_id` de la misma fuente: una empresa puede publicar el mismo puesto varias veces.
+- (Iteración 3) Textos largos se recortan al tamaño de su columna (por ejemplo, Himalayas lista decenas de países); los IDs de más de 200 caracteres se reemplazan por su hash `sha256:` (nunca se truncan).
 
 ## Job Matching
 

@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.discovery.models import (
@@ -68,6 +68,23 @@ class DiscoveryRepository:
             .where(JobPosting.fingerprint == value)
             .order_by(JobPosting.first_discovered_at.desc())
             .limit(1)
+        )
+
+    def has_other_external_id(
+        self, posting_id: uuid.UUID, source_id: uuid.UUID, external_id: str
+    ) -> bool:
+        """True if the posting was already seen in this source under another id."""
+        return bool(
+            self.session.scalar(
+                select(
+                    exists().where(
+                        JobSighting.job_posting_id == posting_id,
+                        JobSighting.source_id == source_id,
+                        JobSighting.external_id.is_not(None),
+                        JobSighting.external_id != external_id,
+                    )
+                )
+            )
         )
 
     def find_by_content_hash(self, value: str) -> JobPosting | None:

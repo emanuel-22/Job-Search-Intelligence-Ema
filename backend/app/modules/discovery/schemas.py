@@ -34,6 +34,9 @@ class PostingCandidate(BaseModel):
     company: str | None = None
     location: str | None = None
     work_mode: WorkMode = "unknown"
+    seniority: str | None = Field(
+        default=None, description="Declared by the source; otherwise detected from the title."
+    )
     employment_type: str | None = None
     description: str = ""
     salary_min: Decimal | None = None
@@ -165,3 +168,112 @@ class PostingListOut(BaseModel):
     items: list[PostingSummaryOut]
     total: int
     counts: dict[PostingView, int]
+
+
+# --- search runs (ADR-0011) ------------------------------------------------------------------
+
+RunMode = Literal["incremental", "custom"]
+RunStatus = Literal["queued", "running", "succeeded", "partial", "failed", "interrupted"]
+RunSourceStatus = Literal["pending", "running", "succeeded", "failed", "skipped"]
+
+
+class SearchRunIn(StrictModel):
+    mode: RunMode = "incremental"
+    sources: list[str] | None = Field(
+        default=None, description="Source keys to search; all enabled sources when omitted."
+    )
+    date_from: date | None = Field(default=None, description="Custom period start (inclusive).")
+    date_to: date | None = Field(default=None, description="Custom period end (inclusive).")
+
+    @model_validator(mode="after")
+    def _custom_period(self) -> "SearchRunIn":
+        if self.mode == "custom":
+            if not (self.date_from and self.date_to):
+                raise ValueError("a custom search needs 'date_from' and 'date_to'")
+            if self.date_from > self.date_to:
+                raise ValueError("'date_from' must not be after 'date_to'")
+        return self
+
+
+class RunSourceOut(BaseModel):
+    source_key: str
+    label: str
+    adapter: str
+    attribution: str | None
+    status: RunSourceStatus
+    window_start: datetime
+    window_end: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    fetched: int
+    out_of_window: int
+    new_postings: int
+    updated: int
+    reposted: int
+    duplicates: int
+    discarded: int
+    unconfirmed_date: int
+    closed: int
+    errors: int
+    api_calls: int
+    duration_ms: int | None
+    error: str | None
+
+
+class SearchRunOut(BaseModel):
+    id: uuid.UUID
+    trigger: str
+    mode: RunMode
+    status: RunStatus
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    heartbeat_at: datetime | None
+    custom_from: datetime | None
+    custom_to: datetime | None
+    totals: dict[str, int]
+    error_summary: str | None
+    sources: list[RunSourceOut]
+
+
+# --- sources (watchlist) ---------------------------------------------------------------------
+
+SourceKind = Literal["snapshot", "search", "feed", "import"]
+
+
+class SourceOut(BaseModel):
+    key: str
+    label: str
+    kind: SourceKind
+    adapter: str
+    enabled: bool
+    config: dict
+    attribution: str | None
+    last_success_window_end: datetime | None
+    last_success_at: datetime | None
+    last_attempt_at: datetime | None
+    consecutive_failures: int
+    last_error: str | None
+
+
+class SourceCreateIn(StrictModel):
+    """A board from its careers URL, or an explicit adapter + board."""
+
+    careers_url: HttpUrl | None = None
+    adapter: Literal["greenhouse", "lever", "ashby"] | None = None
+    board: str | None = Field(default=None, max_length=200, pattern=r"^[A-Za-z0-9._-]+$")
+    label: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "SourceCreateIn":
+        if bool(self.careers_url) == bool(self.adapter and self.board):
+            raise ValueError("provide either 'careers_url' or both 'adapter' and 'board'")
+        return self
+
+
+class SourceUpdateIn(StrictModel):
+    enabled: bool | None = None
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+    queries: list[str] | None = Field(
+        default=None, max_length=20, description="Search terms (GetOnBoard / Himalayas)."
+    )
