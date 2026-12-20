@@ -58,5 +58,29 @@ services:
       backend:
         condition: service_healthy
 
+  # Cliente web de PostgreSQL, opcional: no arranca con `docker compose up`.
+  # Levantarlo: `make pgadmin` (o `docker compose --profile tools up -d pgadmin`).
+  pgadmin:
+    image: dpage/pgadmin4:9.20
+    profiles: [tools]
+    environment:
+      # Modo escritorio: sin pantalla de login (single-user, sólo escucha en 127.0.0.1; ADR-0007).
+      # El correo y la contraseña los exige la imagen aunque en este modo no se usan.
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-not-used-in-desktop-mode}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      # Registra la base de la app (sin contraseña: no se versionan secretos).
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+    volumes:
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - pgadmin-data:/var/lib/pgadmin
+    ports:
+      - "127.0.0.1:${PGADMIN_HOST_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  pgadmin-data:

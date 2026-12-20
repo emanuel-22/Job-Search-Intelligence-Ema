@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "JSI (local)",
+      "Group": "Job Search Intelligence",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "jsi",
+      "Username": "jsi",
+      "SSLMode": "prefer",
+      "Comment": "Base de la app. La contraseña es POSTGRES_PASSWORD de tu .env (pgAdmin la pide la primera vez y puede recordarla)."
+    }
+  }
+}

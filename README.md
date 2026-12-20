@@ -35,8 +35,9 @@ docker compose up --build -d  # o: make up (aplica las migraciones al iniciar el
 | Frontend | http://127.0.0.1:3000 |
 | API | http://127.0.0.1:8000 (`/health`, `/health/ready`) |
 | Documentación OpenAPI | http://127.0.0.1:8000/docs |
+| pgAdmin (opcional, `make pgadmin`) | http://127.0.0.1:5050 |
 
-Si un puerto ya está ocupado, cambiar `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` o `DB_HOST_PORT` en `.env`.
+Si un puerto ya está ocupado, cambiar `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT`, `DB_HOST_PORT` o `PGADMIN_HOST_PORT` en `.env`. `make down` detiene todo, pgAdmin incluido.
 
 ### Cargar tu perfil
 
@@ -142,9 +143,31 @@ En **Inteligencia** ves, sobre las vacantes que la app analizó:
 
 Por defecto cuenta las vacantes abiertas; con **Todas** suma las descartadas y cerradas. Describe esas vacantes, no el mercado laboral en general.
 
+### Ver la base de datos (pgAdmin)
+
+El puerto 5432 no se abre en el navegador: PostgreSQL usa su propio protocolo, no HTTP. Para mirar los datos hay un cliente web opcional:
+
+```bash
+make pgadmin        # o: docker compose --profile tools up -d pgadmin
+```
+
+La primera vez descarga la imagen (unos 170 MB) y tarda alrededor de un minuto en arrancar. La conexión ya viene configurada en [`docker/pgadmin/servers.json`](docker/pgadmin/servers.json), sin contraseña.
+
+1. Abrí http://127.0.0.1:5050 (o el puerto de `PGADMIN_HOST_PORT`). No pide usuario: corre en modo escritorio y sólo escucha en tu máquina.
+2. A la izquierda, abrí **Job Search Intelligence → JSI (local)** e ingresá la contraseña `POSTGRES_PASSWORD` de tu `.env`. Si marcás que la recuerde, queda guardada en el volumen `pgadmin-data`, no en el repositorio.
+3. Recorrida sugerida:
+   - **Schemas → public → Tables**: las tablas. Clic derecho → *View/Edit Data* para ver filas.
+   - **Tools → Query Tool**: para escribir consultas SQL.
+   - Clic derecho en la base `jsi` → **ERD For Database**: el diagrama de tablas y relaciones.
+
+Usá sólo consultas de lectura (`SELECT`): los cambios hechos a mano no pasan por las reglas de la app. El detalle de cada tabla está en [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md). Para detener pgAdmin: `make pgadmin-down`.
+
+Alternativa por consola: `docker compose exec db psql -U jsi -d jsi`.
+
 ### Problemas frecuentes
 
 - **`/health/ready` responde `"database": "unreachable"`**: mirá `docker compose logs backend`. Si dice `password authentication failed`, el volumen de PostgreSQL se creó con otra contraseña (PostgreSQL sólo lee `POSTGRES_PASSWORD` la primera vez). Alineala con: `docker compose exec db psql -U jsi -d jsi -c "ALTER USER jsi WITH PASSWORD '<la de tu .env>'"`, o borrá el volumen con `docker compose down -v` (**borra los datos**).
+- **http://127.0.0.1:5050 no carga justo después de `make pgadmin`**: pgAdmin todavía está arrancando. Esperá un minuto; si sigue sin responder, mirá `docker compose --profile tools logs pgadmin`.
 
 ## Desarrollo
 
@@ -161,7 +184,7 @@ Frontend en modo desarrollo: `cd frontend && npm install && npm run dev`.
 
 - Los datos personales (CVs, exports, reportes) viven en `data/private/`, excluido de Git, y en el volumen de PostgreSQL.
 - Ningún dato se envía a un proveedor LLM externo salvo que `LLM_PROVIDER=anthropic` **y** `ALLOW_EXTERNAL_LLM=true`.
-- Los servicios sólo escuchan en `127.0.0.1`.
+- Los servicios sólo escuchan en `127.0.0.1`, pgAdmin incluido.
 
 ## Documentación
 

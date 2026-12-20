@@ -7,8 +7,14 @@ help: ## Mostrar comandos disponibles
 up: ## Levantar todo el stack (db, backend, frontend)
 	docker compose up --build -d
 
-down: ## Detener el stack
-	docker compose down
+down: ## Detener el stack (incluye pgAdmin si está levantado)
+	docker compose --profile tools down
+
+pgadmin: ## Levantar pgAdmin (cliente web de la base) en http://127.0.0.1:5050
+	docker compose --profile tools up -d pgadmin
+
+pgadmin-down: ## Detener pgAdmin
+	docker compose --profile tools stop pgadmin
 
 logs: ## Ver logs del stack
 	docker compose logs -f
