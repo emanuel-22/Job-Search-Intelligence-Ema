@@ -66,6 +66,35 @@ describe("SearchHistoryView", () => {
     ).toHaveAttribute("href", `/vacantes?run=${run.id}`);
   });
 
+  it("opens the HTML report and saves it under data/private", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? new Response(
+            JSON.stringify({
+              filename: "busqueda-20261220-0700-33333333.html",
+              path: "data/private/reports/busqueda-20261220-0700-33333333.html",
+            }),
+          )
+        : new Response(JSON.stringify([run])),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SearchHistoryView />);
+
+    fireEvent.click(await screen.findByText(/3 nuevas · 1 actualizadas/));
+    expect(screen.getByRole("link", { name: /Ver reporte HTML/ })).toHaveAttribute(
+      "href",
+      `/api/v1/reports/searches/${run.id}`,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Guardar reporte" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Guardado en data/private/reports/busqueda-20261220-0700-33333333.html",
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/reports/searches/${run.id}`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
   it("explains when there are no searches yet", async () => {
     vi.stubGlobal(
       "fetch",

@@ -3,6 +3,7 @@
  * the back button or a bookmark keeps it. These two pure functions translate between the
  * URL and the state; anything unknown or invalid in the URL falls back to the default.
  */
+import type { ApplicationStatus } from "@/lib/api/applications";
 import type { PriorityFilter, SortOrder } from "@/lib/api/opportunities";
 import type { PostingView, WorkMode } from "@/lib/api/postings";
 
@@ -18,6 +19,7 @@ export interface ListState {
   min_score: number | null;
   source: string;
   run: string;
+  application: ApplicationStatus[];
 }
 
 export const DEFAULT_STATE: ListState = {
@@ -30,6 +32,7 @@ export const DEFAULT_STATE: ListState = {
   min_score: null,
   source: "",
   run: "",
+  application: [],
 };
 
 const VIEWS: readonly PostingView[] = ["active", "unverified", "discarded"];
@@ -41,6 +44,18 @@ export const PRIORITIES: readonly PriorityFilter[] = [
   "low",
   "excluded",
   "unscored",
+];
+
+export const APPLICATION_STATUSES: readonly ApplicationStatus[] = [
+  "new",
+  "no_application",
+  "availability_pending",
+  "applied_pending",
+  "interviewing",
+  "offer_received",
+  "rejected",
+  "discarded",
+  "closed",
 ];
 
 function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
@@ -65,6 +80,7 @@ export function parseListState(params: URLSearchParams): ListState {
     min_score: Number.isInteger(score) && score >= 0 && score <= 100 ? score : null,
     source: params.get("source") ?? "",
     run: params.get("run") ?? "",
+    application: allOf(params.getAll("application"), APPLICATION_STATUSES),
   };
 }
 
@@ -78,6 +94,7 @@ export function serializeListState(state: ListState): string {
   if (state.min_score !== null) params.set("min_score", String(state.min_score));
   if (state.source) params.set("source", state.source);
   if (state.run) params.set("run", state.run);
+  state.application.forEach((a) => params.append("application", a));
   if (state.sort !== DEFAULT_STATE.sort) params.set("sort", state.sort);
   if (state.page > 1) params.set("page", String(state.page));
   return params.toString();
@@ -91,6 +108,7 @@ export function activeFilterCount(state: ListState): number {
     state.priority.length +
     (state.min_score !== null ? 1 : 0) +
     (state.source ? 1 : 0) +
-    (state.run ? 1 : 0)
+    (state.run ? 1 : 0) +
+    state.application.length
   );
 }

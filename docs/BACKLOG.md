@@ -44,9 +44,9 @@
 - [x] US-5.2 Detalle con todos los campos mínimos y desglose del score. *Empresa, puesto, fecha con su confianza y origen, ubicación, modalidad, tipo de empleo, salario, fuentes, enlace original, canal y enlace de postulación, correo publicado. El estado de candidatura llega con el tracker (Iteración 6).*
 - [x] US-5.3 Pestañas "Fecha no verificada" y "Descartadas"; historial de búsquedas. *Pestañas WAI-ARIA navegables con flechas, Inicio y Fin. Página /busquedas con métricas por fuente y enlace a las vacantes que trajo cada búsqueda. Resumen arriba del listado: abiertas por prioridad y qué trajo la última búsqueda.*
 
-### E6 — Application Tracker (Iteración 6)
-- US-6.1 Cambiar el estado de candidatura con historial y nota.
-- US-6.2 Export CSV (respeta filtros) y reporte HTML de una búsqueda.
+### E6 — Application Tracker (Iteración 6) — ✅
+- [x] US-6.1 Cambiar el estado de candidatura con historial y nota. *Máquina de estados con transiciones permitidas, notas sin cambio de estado y correcciones marcadas (ADR-0020). Fecha del hecho (puede ser anterior), CV usado y fecha de postulación. Panel en el detalle de cada vacante, filtro "Candidatura" en el listado y página /candidaturas con conteos por estado.*
+- [x] US-6.2 Export CSV (respeta filtros) y reporte HTML de una búsqueda. *CSV con los filtros, pestaña y orden actuales, protegido contra fórmulas. Reporte HTML desde /busquedas: se ve en una pestaña nueva o se guarda en `data/private/reports/`.*
 
 ### E7 — Career Intelligence básico (Iteración 7)
 - US-7.1 Ver las skills más solicitadas y mis brechas recurrentes en las vacantes analizadas.

@@ -1,4 +1,5 @@
 /** Spanish UI labels for discovery values (kept apart so components stay readable). */
+import type { ApplicationStatus, EventKind } from "@/lib/api/applications";
 import type { DateConfidence, IngestResult, PostingView, WorkMode } from "@/lib/api/postings";
 import type { Confidence, Priority, Recommendation, Verdict } from "@/lib/api/matching";
 import type { PriorityFilter } from "@/lib/api/opportunities";
@@ -8,6 +9,24 @@ export const VIEW_LABELS: Record<PostingView, string> = {
   active: "Vacantes",
   unverified: "Fecha no verificada",
   discarded: "Descartadas",
+};
+
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  new: "Nueva",
+  no_application: "Sin postulación registrada",
+  availability_pending: "Falta confirmar disponibilidad",
+  applied_pending: "Postulada/Pendiente",
+  interviewing: "En entrevista",
+  offer_received: "Oferta recibida",
+  rejected: "Rechazada",
+  discarded: "Descartada por mí",
+  closed: "Vacante cerrada",
+};
+
+export const EVENT_KIND_LABELS: Record<EventKind, string> = {
+  change: "Cambio",
+  note: "Nota",
+  correction: "Corrección",
 };
 
 export const WORK_MODE_LABELS: Record<WorkMode, string> = {

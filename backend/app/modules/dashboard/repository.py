@@ -19,6 +19,7 @@ from app.modules.discovery.repository import (
 )
 from app.modules.discovery.schemas import PostingView
 from app.modules.matching.models import Evaluation
+from app.modules.tracker.models import Application
 
 # A run "brought" a posting when it saw it for the first time or as a repost.
 NEW_CHANGES = ("new", "reposted")
@@ -72,6 +73,16 @@ class DashboardRepository:
             stmt = stmt.where(_brought_by(run_id))
         return {key: count for key, count in self.session.execute(stmt).tuples()}
 
+    def brought_by_run(self, run_id: uuid.UUID) -> list[tuple[JobPosting, Evaluation | None]]:
+        """Every posting a search brought (new or reposted), whatever its status now."""
+        stmt = (
+            select(JobPosting, Evaluation)
+            .outerjoin(Evaluation, Evaluation.job_posting_id == JobPosting.id)
+            .where(_brought_by(run_id))
+            .order_by(Evaluation.score.desc().nulls_last(), newest_first(), JobPosting.id)
+        )
+        return [(p, e) for p, e in self.session.execute(stmt).tuples()]
+
     def last_finished_run(self) -> SearchRun | None:
         return self.session.scalar(
             select(SearchRun)
@@ -81,8 +92,10 @@ class DashboardRepository:
         )
 
     def _filtered(self, stmt: Select, view: PostingView, f: OpportunityFilters) -> Select:
-        stmt = stmt.select_from(JobPosting).outerjoin(
-            Evaluation, Evaluation.job_posting_id == JobPosting.id
+        stmt = (
+            stmt.select_from(JobPosting)
+            .outerjoin(Evaluation, Evaluation.job_posting_id == JobPosting.id)
+            .outerjoin(Application, Application.job_posting_id == JobPosting.id)
         )
         stmt = apply_text_query(apply_view(stmt, view), f.query)
         if f.work_modes:
@@ -107,6 +120,12 @@ class DashboardRepository:
             )
         if f.run_id is not None:
             stmt = stmt.where(_brought_by(f.run_id))
+        if f.application_statuses:
+            recorded = [s for s in f.application_statuses if s != "new"]
+            conditions = [Application.status.in_(recorded)] if recorded else []
+            if "new" in f.application_statuses:
+                conditions.append(Application.id.is_(None))
+            stmt = stmt.where(or_(*conditions))
         return stmt
 
 

@@ -18,6 +18,8 @@ dependencies = [
     "pyyaml>=6.0",
     # HTTP client for public job APIs (MockTransport lets tests replay recorded responses).
     "httpx2>=2.14,<3",
+    # HTML report of a search (autoescaped templates: posting text is untrusted).
+    "jinja2>=3.1,<4",
 ]
 
 [dependency-groups]

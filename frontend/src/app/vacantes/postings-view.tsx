@@ -17,6 +17,7 @@ import { ScoreBadge } from "./evaluation-panel";
 import { FiltersBar } from "./filters-bar";
 import { ImportForm } from "./import-form";
 import {
+  APPLICATION_STATUS_LABELS,
   CONFIDENCE_LABELS,
   DISCARD_LABELS,
   VIEW_LABELS,
@@ -88,6 +89,7 @@ export function PostingsView() {
         min_score: state.min_score ?? undefined,
         source: state.source || undefined,
         run: state.run || undefined,
+        application: state.application,
       });
       setList(fetched);
       setError(null);
@@ -178,27 +180,46 @@ export function PostingsView() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs current={state.view} counts={list?.counts} onSelect={(view) => update({ view })} />
-          <div role="group" aria-label="Orden" className="flex gap-1 text-sm">
-            {(
-              [
-                ["recent", "Más recientes"],
-                ["fit", "Mayor compatibilidad"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={state.sort === value}
-                onClick={() => update({ sort: value })}
-                className={
-                  state.sort === value
-                    ? "rounded-md bg-zinc-800 px-2 py-1 text-white dark:bg-zinc-200 dark:text-zinc-900"
-                    : "rounded-md border border-zinc-300 px-2 py-1 dark:border-zinc-700"
-                }
-              >
-                {label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="group" aria-label="Orden" className="flex gap-1 text-sm">
+              {(
+                [
+                  ["recent", "Más recientes"],
+                  ["fit", "Mayor compatibilidad"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={state.sort === value}
+                  onClick={() => update({ sort: value })}
+                  className={
+                    state.sort === value
+                      ? "rounded-md bg-zinc-800 px-2 py-1 text-white dark:bg-zinc-200 dark:text-zinc-900"
+                      : "rounded-md border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <a
+              href={opportunitiesApi.exportUrl({
+                view: state.view,
+                sort: state.sort,
+                q: state.q || undefined,
+                work_mode: state.work_mode,
+                priority: state.priority,
+                min_score: state.min_score ?? undefined,
+                source: state.source || undefined,
+                run: state.run || undefined,
+                application: state.application,
+              })}
+              download
+              className="text-sm text-indigo-700 underline dark:text-indigo-400"
+            >
+              Exportar CSV ({list?.total ?? 0})
+            </a>
           </div>
         </div>
 
@@ -354,7 +375,7 @@ function Pagination({
 }
 
 function PostingRow({
-  item: { posting, evaluation },
+  item: { posting, evaluation, application_status },
   open,
   onToggle,
   onChanged,
@@ -396,6 +417,11 @@ function PostingRow({
           <span>
             {date} · {CONFIDENCE_LABELS[posting.date_confidence]}
           </span>
+          {application_status !== "new" && (
+            <span className="rounded-full bg-sky-50 px-2 text-sky-900 dark:bg-sky-950 dark:text-sky-200">
+              Candidatura: {APPLICATION_STATUS_LABELS[application_status]}
+            </span>
+          )}
           {posting.discard_reason && (
             <span className="text-amber-700 dark:text-amber-400">
               Descartada: {DISCARD_LABELS[posting.discard_reason] ?? posting.discard_reason}

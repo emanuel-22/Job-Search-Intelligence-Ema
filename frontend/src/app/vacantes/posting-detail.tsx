@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { type PostingDetail, postingsApi } from "@/lib/api/postings";
 
+import { ApplicationPanel } from "./application-panel";
 import { EvaluationPanel } from "./evaluation-panel";
 import {
   APPLY_CHANNEL_LABELS,
@@ -23,7 +24,7 @@ const DATE_SOURCE_LABELS: Record<string, string> = {
   none: "sin fecha publicada",
 };
 
-/** Every minimum field of an opportunity (PRD §4.6) plus the score breakdown. */
+/** Every minimum field of an opportunity (PRD §4.6), the score breakdown and my candidacy. */
 export function PostingDetailPanel({
   id,
   onChanged,
@@ -74,6 +75,8 @@ export function PostingDetailPanel({
   return (
     <div className="flex flex-col gap-4 border-t border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
       <EvaluationPanel postingId={id} />
+
+      <ApplicationPanel postingId={id} onChanged={onChanged} />
 
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
         <Field label="Empresa">{detail.company ?? "Sin informar"}</Field>

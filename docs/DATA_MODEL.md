@@ -159,18 +159,28 @@ Desvíos respecto del diseño inicial:
 ## Dashboard (Iteración 5)
 
 No tiene tablas propias. El listado `GET /api/v1/opportunities` es una consulta de lectura sobre tablas existentes (ADR-0019):
-- base: `job_postings` con `LEFT JOIN evaluations`;
+- base: `job_postings` con `LEFT JOIN evaluations` y, desde la Iteración 6, `LEFT JOIN applications` (filtro por estado de candidatura; "Nueva" = sin fila);
 - filtro por fuente: existe un `job_sightings` de esa fuente (cualquier fuente que haya visto la vacante);
 - filtro "traídas por una búsqueda": existe un `job_sightings` de esa `search_run_id` con `change` `new` o `reposted`.
 
-## Application Tracker
+## Application Tracker (Iteración 6)
+
+Máquina de estados e historial: ADR-0020.
 
 | Tabla | Campos principales |
 |---|---|
-| `application` | job_posting_id (único), status, applied_at, cv_used_id, notes |
-| `application_event` | application_id, from_status, to_status, occurred_at, note |
+| `applications` | job_posting_id (único, FK con borrado en cascada), status, applied_at, cv_used_key, created_at, updated_at |
+| `application_events` | application_id, position (único por candidatura: orden del historial), kind (`change` · `note` · `correction`), from_status, to_status, note, occurred_at, recorded_at |
 
-Estados: `new`, `no_application`, `applied_pending`, `interviewing`, `offer_received`, `rejected`, `discarded`, `closed`, `availability_pending`.
+Estados: `new` (implícito: la vacante no tiene fila en `applications`), `no_application`, `availability_pending`, `applied_pending`, `interviewing`, `offer_received`, `rejected`, `discarded`, `closed`. `applications.status` nunca es `new`: es la copia del `to_status` del último evento.
+
+- `applied_at`: el `occurred_at` del primer paso a `applied_pending`. Una corrección hacia un estado previo a postularse lo borra.
+- `cv_used_key`: clave de `cv_documents` (no FK: el historial sobrevive a una reimportación del perfil).
+- `occurred_at` (cuándo pasó; nunca futuro) y `recorded_at` (cuándo se registró, del `Clock`), ambos en UTC.
+
+Exportaciones (sin tablas, módulo `dashboard`):
+- **CSV** del listado con los mismos filtros (hasta 5000 filas);
+- **reporte HTML** de una búsqueda, guardado en `data/private/reports/busqueda-<AAAAMMDD-HHMM>-<id>.html` (hora local de `APP_TIMEZONE`).
 
 ## Career Intelligence
 

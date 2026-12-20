@@ -21,15 +21,16 @@ describe("list state in the URL", () => {
       min_score: 70,
       source: "greenhouse-ficticia",
       run: "33333333-3333-4333-8333-333333333333",
+      application: ["new" as const, "interviewing" as const],
     };
     expect(parseListState(new URLSearchParams(serializeListState(state)))).toEqual(state);
-    expect(activeFilterCount(state)).toBe(8);
+    expect(activeFilterCount(state)).toBe(10);
   });
 
   it("ignores invalid or unknown values instead of failing", () => {
     const state = parseListState(
       new URLSearchParams(
-        "view=nope&sort=x&page=-2&min_score=150&work_mode=remote&work_mode=moon&priority=top",
+        "view=nope&sort=x&page=-2&min_score=150&work_mode=remote&work_mode=moon&priority=top&application=hired",
       ),
     );
     expect(state).toEqual({ ...DEFAULT_STATE, work_mode: ["remote"] });

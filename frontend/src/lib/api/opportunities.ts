@@ -2,6 +2,7 @@
  * Typed client for the dashboard read API (`/api/v1/opportunities`, ADR-0019).
  * Types mirror `backend/app/modules/dashboard/schemas.py`.
  */
+import type { ApplicationStatus } from "./applications";
 import { apiRequest } from "./client";
 import type { Priority, Score } from "./matching";
 import type { PostingSummary, PostingView, WorkMode } from "./postings";
@@ -18,6 +19,7 @@ export interface OpportunityFilters {
   min_score?: number;
   source?: string;
   run?: string;
+  application?: ApplicationStatus[];
 }
 
 export interface OpportunityQuery extends OpportunityFilters {
@@ -30,6 +32,7 @@ export interface OpportunityQuery extends OpportunityFilters {
 export interface Opportunity {
   posting: PostingSummary;
   evaluation: Score | null;
+  application_status: ApplicationStatus;
 }
 
 export interface OpportunityList {
@@ -57,18 +60,24 @@ export interface DashboardSummary {
 
 /** Repeated keys for lists (`work_mode=remote&work_mode=hybrid`), as FastAPI expects. */
 export function opportunityParams(query: OpportunityQuery): URLSearchParams {
-  const params = new URLSearchParams({
-    view: query.view,
-    sort: query.sort,
-    limit: String(query.limit),
-    offset: String(query.offset),
-  });
+  const params = filterParams(query);
+  params.set("limit", String(query.limit));
+  params.set("offset", String(query.offset));
+  return params;
+}
+
+/** The tab, order and filters, without paging (the CSV export takes every page). */
+export function filterParams(
+  query: OpportunityFilters & { view: PostingView; sort: SortOrder },
+): URLSearchParams {
+  const params = new URLSearchParams({ view: query.view, sort: query.sort });
   if (query.q) params.set("q", query.q);
   query.work_mode?.forEach((m) => params.append("work_mode", m));
   query.priority?.forEach((p) => params.append("priority", p));
   if (query.min_score !== undefined) params.set("min_score", String(query.min_score));
   if (query.source) params.set("source", query.source);
   if (query.run) params.set("run", query.run);
+  query.application?.forEach((a) => params.append("application", a));
   return params;
 }
 
@@ -78,4 +87,7 @@ export const opportunitiesApi = {
   list: (query: OpportunityQuery) =>
     apiRequest<OpportunityList>(`${BASE}?${opportunityParams(query)}`),
   summary: () => apiRequest<DashboardSummary>(`${BASE}/summary`),
+  /** A plain link (not fetch): the browser downloads the file itself. */
+  exportUrl: (query: OpportunityFilters & { view: PostingView; sort: SortOrder }) =>
+    `${BASE}/export.csv?${filterParams(query)}`,
 };

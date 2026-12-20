@@ -14,12 +14,14 @@ from app.core.errors import ConflictError, DomainError, DomainValidationError, N
 from app.db import get_sessionmaker
 from app.health import router as health_router
 from app.logging_config import configure_logging, get_logger
+from app.modules.dashboard.router import reports_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.discovery.router import search_router, sources_router
 from app.modules.discovery.search import SearchService
 from app.modules.matching.router import router as matching_router
 from app.modules.profile.router import router as profile_router
+from app.modules.tracker.router import router as tracker_router
 
 _STATUS_BY_ERROR = {NotFoundError: 404, ConflictError: 409, DomainValidationError: 422}
 
@@ -66,7 +68,9 @@ def create_app() -> FastAPI:
     app.include_router(search_router)
     app.include_router(sources_router)
     app.include_router(matching_router)
+    app.include_router(tracker_router)
     app.include_router(dashboard_router)
+    app.include_router(reports_router)
     register_hooks()
 
     get_logger(__name__).info(

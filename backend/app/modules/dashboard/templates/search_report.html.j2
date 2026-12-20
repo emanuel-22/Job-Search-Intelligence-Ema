@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Reporte de búsqueda · {{ run_started }}</title>
+<style>
+  :root { color-scheme: light dark; --muted: #5b6470; --line: #d6dae0; }
+  @media (prefers-color-scheme: dark) { :root { --muted: #a4adb8; --line: #3a414a; } }
+  body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 2rem auto; max-width: 72rem; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; }
+  .muted { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  caption { text-align: left; font-weight: 600; padding: .5rem 0; }
+  th, td { border-bottom: 1px solid var(--line); padding: .4rem .5rem; text-align: left; vertical-align: top; }
+  th { font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tag { border: 1px solid var(--line); border-radius: .25rem; padding: 0 .3rem; font-size: .8rem; white-space: nowrap; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reporte de búsqueda</h1>
+  <p class="muted">Generado el {{ generated_at }} ({{ timezone }}). Uso personal: no compartir.</p>
+</header>
+
+<section aria-labelledby="resumen">
+  <h2 id="resumen">Resumen</h2>
+  <dl>
+    <dt>Inicio</dt><dd>{{ run_started }}</dd>
+    <dt>Fin</dt><dd>{{ run_finished or "—" }}</dd>
+    <dt>Tipo</dt><dd>{{ run_mode }}</dd>
+    <dt>Estado</dt><dd>{{ run_status }}</dd>
+    <dt>Vacantes nuevas o republicadas</dt><dd>{{ postings | length }}</dd>
+    <dt>Siguen abiertas</dt><dd>{{ open_postings | length }} (prioridad alta: {{ high_count }})</dd>
+  </dl>
+  {% if error_summary %}<p>Errores: {{ error_summary }}</p>{% endif %}
+</section>
+
+<section aria-labelledby="fuentes">
+  <h2 id="fuentes">Resultados por fuente</h2>
+  <table>
+    <thead>
+      <tr><th scope="col">Fuente</th><th scope="col">Estado</th><th scope="col">Leídas</th><th scope="col">Nuevas</th><th scope="col">Actualizadas</th><th scope="col">Duplicadas</th><th scope="col">Descartadas</th><th scope="col">Fecha no verificada</th><th scope="col">Errores</th></tr>
+    </thead>
+    <tbody>
+    {% for s in sources %}
+      <tr>
+        <th scope="row">{{ s.label }}</th>
+        <td>{{ s.status }}</td>
+        <td class="num">{{ s.fetched }}</td>
+        <td class="num">{{ s.new_postings }}</td>
+        <td class="num">{{ s.updated }}</td>
+        <td class="num">{{ s.duplicates }}</td>
+        <td class="num">{{ s.discarded }}</td>
+        <td class="num">{{ s.unconfirmed_date }}</td>
+        <td class="num">{{ s.errors }}{% if s.error %} — {{ s.error }}{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9">Sin fuentes.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% macro postings_table(items, caption) %}
+  <table>
+    <caption>{{ caption }}</caption>
+    <thead>
+      <tr><th scope="col">Compatibilidad estimada</th><th scope="col">Prioridad</th><th scope="col">Puesto</th><th scope="col">Empresa</th><th scope="col">Modalidad</th><th scope="col">Ubicación</th><th scope="col">Publicada</th><th scope="col">Candidatura</th></tr>
+    </thead>
+    <tbody>
+    {% for p in items %}
+      <tr>
+        <td class="num">{{ p.score or "—" }}</td>
+        <td><span class="tag">{{ p.priority }}</span></td>
+        <td>{% if p.url %}<a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}</td>
+        <td>{{ p.company or "—" }}</td>
+        <td>{{ p.work_mode }}</td>
+        <td>{{ p.location or "—" }}</td>
+        <td>{{ p.published }}{% if not p.date_confirmed %} <span class="tag">fecha no verificada</span>{% endif %}</td>
+        <td>{{ p.application }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8">Ninguna.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+<section aria-labelledby="abiertas">
+  <h2 id="abiertas">Vacantes abiertas que trajo esta búsqueda</h2>
+  <p class="muted">Ordenadas por compatibilidad estimada con tu perfil (no es una probabilidad de contratación).</p>
+  {{ postings_table(open_postings, "Abiertas") }}
+</section>
+
+{% if other_postings %}
+<section aria-labelledby="otras">
+  <h2 id="otras">Descartadas o cerradas desde entonces</h2>
+  {{ postings_table(other_postings, "Descartadas o cerradas") }}
+</section>
+{% endif %}
+</body>
+</html>

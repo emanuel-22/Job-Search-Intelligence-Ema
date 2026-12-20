@@ -152,7 +152,15 @@ afterEach(() => vi.unstubAllGlobals());
 describe("PostingsView", () => {
   it("lists opportunities with score, tab counts, salary and date confidence", async () => {
     const fetchMock = routes(
-      baseRoutes(page([{ posting: summary, evaluation: score(summary.id, 81.6, "high") }])),
+      baseRoutes(
+        page([
+          {
+            posting: summary,
+            evaluation: score(summary.id, 81.6, "high"),
+            application_status: "new",
+          },
+        ]),
+      ),
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<PostingsView />);
@@ -237,7 +245,9 @@ describe("PostingsView", () => {
   });
 
   it("pages through the results", async () => {
-    const fetchMock = routes(baseRoutes(page([{ posting: summary, evaluation: null }], 60)));
+    const fetchMock = routes(
+      baseRoutes(page([{ posting: summary, evaluation: null, application_status: "new" }], 60)),
+    );
     vi.stubGlobal("fetch", fetchMock);
     render(<PostingsView />);
 
@@ -277,7 +287,7 @@ describe("PostingsView", () => {
           },
           201,
         ),
-      ...baseRoutes(page([{ posting: summary, evaluation: null }])),
+      ...baseRoutes(page([{ posting: summary, evaluation: null, application_status: "new" }])),
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<PostingsView />);
@@ -365,7 +375,25 @@ describe("PostingsView", () => {
           discards: [],
         },
         [`/api/v1/matching/postings/${summary.id}`]: evaluation,
-        ...baseRoutes(page([{ posting: summary, evaluation: score(summary.id, 72.5, "medium") }])),
+        [`/api/v1/applications/${summary.id}`]: {
+          posting_id: summary.id,
+          status: "new",
+          applied_at: null,
+          cv_used_key: null,
+          updated_at: null,
+          allowed_next: ["no_application", "applied_pending"],
+          events: [],
+        },
+        "/api/v1/profile": () => json({ detail: "no profile" }, 404),
+        ...baseRoutes(
+          page([
+            {
+              posting: summary,
+              evaluation: score(summary.id, 72.5, "medium"),
+              application_status: "new",
+            },
+          ]),
+        ),
       }),
     );
     render(<PostingsView />);
@@ -384,6 +412,33 @@ describe("PostingsView", () => {
     expect(field("Enlace de postulación")).toHaveTextContent("https://ficticia.example/postular");
     expect(field("Enlace original")).toHaveTextContent(summary.canonical_url!);
     expect(field("Fecha de publicación")).toHaveTextContent(/informada por la fuente/);
+    expect(await screen.findByRole("heading", { name: "Candidatura: Nueva" })).toBeInTheDocument();
+  });
+
+  it("filters by candidacy status and links the CSV export to the same filters", async () => {
+    nav.set("application=applied_pending&sort=fit");
+    const fetchMock = routes(
+      baseRoutes(
+        page([
+          {
+            posting: summary,
+            evaluation: score(summary.id, 70, "medium"),
+            application_status: "applied_pending",
+          },
+        ]),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PostingsView />);
+
+    expect(await screen.findByText("Candidatura: Postulada/Pendiente")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Postulada/Pendiente" })).toBeChecked();
+    expect(listRequests(fetchMock)[0].getAll("application")).toEqual(["applied_pending"]);
+    const link = screen.getByRole("link", { name: "Exportar CSV (1)" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/api/v1/opportunities/export.csv?view=active&sort=fit&application=applied_pending",
+    );
   });
 
   it("explains in Spanish that a profile is needed to evaluate", async () => {

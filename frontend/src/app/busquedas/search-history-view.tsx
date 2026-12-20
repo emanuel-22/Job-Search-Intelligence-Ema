@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { reportsApi } from "@/lib/api/reports";
 import { type SearchRun, searchApi } from "@/lib/api/search";
 
 import { RUN_STATUS_LABELS, formatDateTime } from "../vacantes/labels";
@@ -81,11 +82,53 @@ export function SearchHistoryView() {
                     Ver las vacantes que trajo esta búsqueda
                   </Link>
                 )}
+                <RunReport runId={run.id} />
               </div>
             </details>
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+/** The HTML report of a search: open it in a new tab, or save it to data/private/reports/. */
+function RunReport({ runId }: { runId: string }) {
+  const [saved, setSaved] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setError(null);
+    try {
+      setSaved((await reportsApi.save(runId)).path);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <a
+        href={reportsApi.viewUrl(runId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-indigo-700 underline dark:text-indigo-400"
+      >
+        Ver reporte HTML<span className="sr-only"> (se abre en una pestaña nueva)</span>
+      </a>
+      <button
+        type="button"
+        onClick={() => void save()}
+        className="rounded-md border border-zinc-300 px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+      >
+        Guardar reporte
+      </button>
+      {saved && <span role="status">Guardado en {saved}</span>}
+      {error && (
+        <span role="alert" className="text-red-700 dark:text-red-400">
+          No se pudo guardar: {error}
+        </span>
+      )}
+    </div>
   );
 }

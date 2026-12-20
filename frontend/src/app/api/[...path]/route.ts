@@ -9,7 +9,14 @@ import type { NextRequest } from "next/server";
 import { backendUrl } from "@/lib/backend-url";
 
 const FORWARDED_REQUEST_HEADERS = ["accept", "content-type"];
-const FORWARDED_RESPONSE_HEADERS = ["content-type", "location"];
+// content-disposition: CSV downloads; content-security-policy / nosniff: the HTML report.
+const FORWARDED_RESPONSE_HEADERS = [
+  "content-type",
+  "location",
+  "content-disposition",
+  "content-security-policy",
+  "x-content-type-options",
+];
 
 async function forward(request: NextRequest, ctx: RouteContext<"/api/[...path]">) {
   const { path } = await ctx.params;

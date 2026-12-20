@@ -34,6 +34,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
             </li>
             <li>
+              <Link
+                href="/candidaturas"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400"
+              >
+                Candidaturas
+              </Link>
+            </li>
+            <li>
               <Link href="/busquedas" className="hover:text-indigo-600 dark:hover:text-indigo-400">
                 Búsquedas
               </Link>

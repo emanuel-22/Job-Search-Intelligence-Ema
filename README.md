@@ -2,7 +2,7 @@
 
 Sistema personal para **descubrir, centralizar, evaluar, priorizar y gestionar oportunidades laborales**, con costo operativo cero y sin perder el control de las decisiones de postulación.
 
-> Estado: Iteraciones 0–5 ✅ · Ver el [roadmap](docs/ROADMAP.md).
+> Estado: Iteraciones 0–6 ✅ · Ver el [roadmap](docs/ROADMAP.md).
 
 ## Qué hace (MVP)
 
@@ -118,6 +118,19 @@ En **Vacantes**:
 - **Pestañas**: con Tab llegás a la pestaña activa y con las flechas cambiás de pestaña.
 
 En **Búsquedas** está el historial completo, con los resultados por fuente y un enlace a las vacantes que trajo cada búsqueda.
+
+### Registrar candidaturas y exportar
+
+- En el detalle de cada vacante, el panel **Candidatura** registra lo que hiciste:
+  - el estado (por ejemplo "Postulada/Pendiente");
+  - la fecha (puede ser anterior a hoy);
+  - el CV usado;
+  - una nota.
+- Para dejar sólo una nota, elegí el mismo estado. Si cargaste algo por error, marcá **Corregir un error**: queda en el historial como corrección.
+- La app sólo lleva el registro: **nunca se postula ni escribe por vos**.
+- **Candidaturas** lista todo lo registrado, con conteos por estado.
+- En **Vacantes**, **Exportar CSV** descarga el listado con los filtros actuales (todas las páginas).
+- En **Búsquedas**, cada búsqueda tiene su **reporte HTML**: **Ver reporte HTML** lo abre en una pestaña nueva y **Guardar reporte** lo escribe en `data/private/reports/` (excluido de Git).
 
 ### Problemas frecuentes
 

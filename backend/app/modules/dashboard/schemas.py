@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.modules.discovery.schemas import PostingSummaryOut, PostingView, RunStatus, WorkMode
 from app.modules.matching.schemas import Priority, ScoreOut
+from app.modules.tracker.states import ApplicationStatus
 
 SortOrder = Literal["recent", "fit"]
 # "unscored": postings without an evaluation yet (no profile, or not evaluated).
@@ -29,11 +30,14 @@ class OpportunityFilters:
     min_score: int | None = None
     source: str | None = None
     run_id: uuid.UUID | None = None
+    # Candidacy status; "new" means nothing recorded yet.
+    application_statuses: list[ApplicationStatus] = field(default_factory=list)
 
 
 class OpportunityOut(BaseModel):
     posting: PostingSummaryOut
     evaluation: ScoreOut | None
+    application_status: ApplicationStatus
 
 
 class OpportunityListOut(BaseModel):
@@ -59,3 +63,9 @@ class DashboardSummaryOut(BaseModel):
     # Open postings by priority, all tabs except "Descartadas".
     open_by_priority: dict[str, int]
     open_total: int
+
+
+class ReportSavedOut(BaseModel):
+    filename: str
+    # Relative to the project root, where the owner finds it (never an absolute server path).
+    path: str

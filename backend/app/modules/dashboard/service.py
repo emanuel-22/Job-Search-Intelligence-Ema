@@ -22,6 +22,7 @@ from app.modules.discovery.schemas import PostingView
 from app.modules.discovery.search import run_out
 from app.modules.discovery.service import posting_summary
 from app.modules.matching.service import MatchingService, ProfileContext
+from app.modules.tracker.service import TrackerService
 
 
 class DashboardService:
@@ -45,13 +46,16 @@ class DashboardService:
     ) -> OpportunityListOut:
         filters = filters or OpportunityFilters()
         rows, total = self.repo.opportunities(view, filters, sort, limit, offset)
-        reasons = DiscoveryRepository(self.session).active_discard_reasons([p.id for p, _ in rows])
+        ids = [p.id for p, _ in rows]
+        reasons = DiscoveryRepository(self.session).active_discard_reasons(ids)
+        statuses = TrackerService(self.session).statuses_for(ids)
         ctx = self._context() if any(ev for _, ev in rows) else None
         return OpportunityListOut(
             items=[
                 OpportunityOut(
                     posting=posting_summary(p, reasons.get(p.id)),
                     evaluation=self.matching.score_out(ev, p, ctx) if ev else None,
+                    application_status=statuses[p.id],
                 )
                 for p, ev in rows
             ],

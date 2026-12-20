@@ -6,8 +6,14 @@ import type { PriorityFilter } from "@/lib/api/opportunities";
 import type { WorkMode } from "@/lib/api/postings";
 import { type Source, sourcesApi } from "@/lib/api/search";
 
-import { PRIORITY_FILTER_LABELS, WORK_MODE_LABELS } from "./labels";
-import { type ListState, PRIORITIES, WORK_MODES, activeFilterCount } from "./url-state";
+import { APPLICATION_STATUS_LABELS, PRIORITY_FILTER_LABELS, WORK_MODE_LABELS } from "./labels";
+import {
+  APPLICATION_STATUSES,
+  type ListState,
+  PRIORITIES,
+  WORK_MODES,
+  activeFilterCount,
+} from "./url-state";
 
 const MIN_SCORES = [50, 60, 70, 80, 90];
 const MANUAL_SOURCE = { key: "manual", label: "Importación manual" };
@@ -117,6 +123,22 @@ export function FiltersBar({
                   onChange={() => onChange({ priority: toggle(state.priority, priority) })}
                 />
                 {PRIORITY_FILTER_LABELS[priority]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 font-medium">Candidatura</legend>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {APPLICATION_STATUSES.map((status) => (
+              <label key={status} className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={state.application.includes(status)}
+                  onChange={() => onChange({ application: toggle(state.application, status) })}
+                />
+                {APPLICATION_STATUS_LABELS[status]}
               </label>
             ))}
           </div>
