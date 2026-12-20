@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.core.errors import ConflictError, DomainError, DomainValidationError, NotFoundError
 from app.health import router as health_router
 from app.logging_config import configure_logging, get_logger
+from app.modules.discovery.router import router as discovery_router
 from app.modules.profile.router import router as profile_router
 
 _STATUS_BY_ERROR = {NotFoundError: 404, ConflictError: 409, DomainValidationError: 422}
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(DomainError, _domain_error_handler)
     app.include_router(health_router)
     app.include_router(profile_router)
+    app.include_router(discovery_router)
 
     get_logger(__name__).info(
         "app_started", env=settings.app_env, llm_provider=settings.llm_provider

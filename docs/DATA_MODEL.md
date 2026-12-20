@@ -1,6 +1,6 @@
 # Modelo de datos
 
-> Estado: v0.2. Perfil implementado (Iteración 1); el resto es diseño. Se implementa con SQLAlchemy 2.0 + Alembic de forma incremental desde la Iteración 1. Los cambios respecto de la implementación se registran aquí.
+> Estado: v0.2. Perfil (Iteración 1) y Job Discovery sin búsquedas (Iteración 2) implementados; el resto es diseño. Se implementa con SQLAlchemy 2.0 + Alembic de forma incremental desde la Iteración 1. Los cambios respecto de la implementación se registran aquí.
 
 ## Convenciones
 
@@ -67,6 +67,14 @@ Reglas de validación ("nada se inventa"):
 
 ## Job Discovery
 
+> **Implementado en la Iteración 2** (`backend/app/modules/discovery/`): `sources`, `raw_documents`, `companies`, `company_aliases`, `job_postings`, `job_sightings`, `posting_discards`. Las tablas usan nombres en plural, como las del perfil. `source_sync_state`, `search_run`, `search_run_source`, `job_requirement` y `job_skill` llegan en las iteraciones 3 y 4.
+>
+> Diferencias con el diseño:
+> - `job_postings.link_key`: identidad del enlace (`greenhouse:<id>`, `lever:<empresa>/<uuid>`, `ashby:<board>/<uuid>`, `linkedin:<id>`, `getonbrd:<slug>` o `url:<url canónica>`), además de `canonical_url`.
+> - `job_postings.source_id` (fuente de origen) y `content_hash` (hash de los campos de contenido, para detectar actualizaciones).
+> - `job_sightings.matched_by` (`external_id` / `link` / `fingerprint` / `content`): explica por qué se consideró la misma vacante. `search_run_id` es nulo en importaciones manuales; su FK se agrega en la Iteración 3.
+> - La migración crea la fuente `manual` (kind `import`).
+
 | Tabla | Campos principales |
 |---|---|
 | `source` | key (único), kind (`snapshot` / `search` / `feed` / `import`), adapter, config JSONB (board, consultas), enabled, attribution, rate_limit |
@@ -109,7 +117,17 @@ Reglas de validación ("nada se inventa"):
 2. URL canónica: esquema/host en minúsculas, sin parámetros de tracking (`utm_*`, `ref`, `trk`…), sin barra final, y extracción de IDs conocidos (Greenhouse `jobs/{id}`, Lever `{company}/{uuid}`, Ashby `{board}/{uuid}`, LinkedIn `jobs/view/{id}`).
 3. `fingerprint = sha256(empresa_normalizada | puesto_normalizado | ubicación_o_modalidad)`.
 
+4. Contenido idéntico (`content_hash`): el mismo texto pegado dos veces.
+
+El fingerprint sólo se usa si se conoce la empresa: sin empresa, dos reclutadores con el mismo puesto genérico se fusionarían por error. Por eso un texto **distinto** sin enlace ni empresa se registra como vacante nueva.
+
 Coincidencia → nuevo `job_sighting` (y actualización si cambió el contenido), nunca un nuevo `job_posting`.
+
+Reglas de fusión (Iteración 2):
+- Sólo el **mismo ítem reenviado por su fuente** (mismo `external_id`) puede sobrescribir campos. Cualquier otra coincidencia (otra fuente, una segunda pegada manual) sólo completa campos vacíos.
+- Una fecha `confirmed` posterior en más de 1 día a la publicación original → `reposted_at` (republicación). Una fecha de mayor confianza para la misma publicación sólo mejora el registro.
+- Si una regla había descartado la vacante como `not_a_job` y la nueva aparición sí pasa las reglas, el descarte se revierte y el contenido nuevo reemplaza al anterior. Los descartes `manual` nunca se revierten solos.
+- Si estaba `closed` y vuelve a aparecer abierta → se reabre como republicada.
 
 ## Job Matching
 

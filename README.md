@@ -51,6 +51,18 @@ docker compose exec backend jsi profile export data/private/profile/export.yaml 
 
 4. Revisalo en http://127.0.0.1:3000/perfil. Ahí también podés agregar o quitar **enlaces** (sitio web, certificados, perfiles en plataformas). Registrar un enlace no hace que el sistema entre a esa página.
 
+### Importar vacantes
+
+En http://127.0.0.1:3000/vacantes podés pegar el texto de un aviso, elegir una página guardada con Ctrl+S (.html) o un archivo .json con varias vacantes. También desde la terminal:
+
+```bash
+docker compose exec backend jsi postings import data/private/vacantes.json   # o .html / .txt
+```
+
+Formato del JSON: una lista de objetos con `text` o `html` y, opcionalmente, `url`, `title`, `company`, `location`, `work_mode` (`remote`/`hybrid`/`onsite`), `posted_on` (AAAA-MM-DD) y `origin`. Los enlaces se guardan pero no se visitan.
+
+Las vacantes se ordenan en tres pestañas: **Vacantes** (fecha confirmada por la fuente), **Fecha no verificada** (la mayoría de las importaciones manuales) y **Descartadas** (siempre reversibles).
+
 ### Problemas frecuentes
 
 - **`/health/ready` responde `"database": "unreachable"`**: mirá `docker compose logs backend`. Si dice `password authentication failed`, el volumen de PostgreSQL se creó con otra contraseña (PostgreSQL sólo lee `POSTGRES_PASSWORD` la primera vez). Alineala con: `docker compose exec db psql -U jsi -d jsi -c "ALTER USER jsi WITH PASSWORD '<la de tu .env>'"`, o borrá el volumen con `docker compose down -v` (**borra los datos**).

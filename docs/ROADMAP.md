@@ -8,8 +8,8 @@
 |---|---|---|---|---|
 | 0 | Documentación, ADRs, esqueleto, Docker Compose, CI, `/health` | — | Spec-driven, ADRs, uv, Compose | ✅ |
 | 0.1 | Redefinición de alcance: PRD v0.2, ADRs 0011–0015, catálogo de fuentes verificado | — | Gestión del cambio, ADRs que reemplazan ADRs | ✅ |
-| 1 | Ajuste de configuración (`rules`, parámetros de búsqueda); modelo de perfil, fuentes del perfil y CV base; Alembic; importación YAML; **borrador de tu perfil a partir de tus CVs y enlaces**; página de perfil | Perfil | SQLAlchemy 2.0, migraciones, Pydantic v2 | 🔍 en revisión |
-| 2 | Puerto `SourceAdapter`; importación manual (texto/URL/archivo); normalización; equivalencia de URLs; deduplicación; fechas v2; detección de no-vacante; motivos de descarte; lista básica | Discovery | Ports & adapters, idempotencia, UTC | ⏳ |
+| 1 | Ajuste de configuración (`rules`, parámetros de búsqueda); modelo de perfil, fuentes del perfil y CV base; Alembic; importación YAML; **borrador de tu perfil a partir de tus CVs y enlaces**; página de perfil | Perfil | SQLAlchemy 2.0, migraciones, Pydantic v2 | ✅ |
+| 2 | Puerto `SourceAdapter`; importación manual (texto/URL/archivo); normalización; equivalencia de URLs; deduplicación; fechas v2; detección de no-vacante; motivos de descarte; lista básica | Discovery | Ports & adapters, idempotencia, UTC | 🔍 en revisión |
 | 3 | Búsqueda bajo demanda: cursores por fuente, lock, segundo plano, progreso, heartbeat; adaptadores **GetOnBoard, Greenhouse, Lever, Ashby, Himalayas, Remotive**; lista de seguimiento desde career-ops y Startups Argentina; detección de cierre; botón con progreso | Discovery | Concurrencia, integración de APIs, resiliencia | ⏳ |
 | 4 | Matching determinista: filtros excluyentes, extracción por reglas, diccionario de skills, scorer configurable (alineación y red flags), CV recomendado; detalle con desglose; proveedor asistido copiar/pegar (ADR-0017) | Matching | Diseño de algoritmos explicables | ⏳ |
 | 5 | Dashboard: filtros, buscador, pestañas "Fecha no verificada" y "Descartadas", historial de búsquedas | Discovery + Matching | Next.js App Router, accesibilidad | ⏳ |

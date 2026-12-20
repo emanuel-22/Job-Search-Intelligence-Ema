@@ -2,8 +2,8 @@ type Status = "done" | "review" | "pending";
 
 const roadmap: { iteration: number; label: string; status: Status }[] = [
   { iteration: 0, label: "Fundaciones y documentación", status: "done" },
-  { iteration: 1, label: "Perfil profesional, fuentes y CVs base", status: "review" },
-  { iteration: 2, label: "Ingesta manual, normalización y deduplicación", status: "pending" },
+  { iteration: 1, label: "Perfil profesional, fuentes y CVs base", status: "done" },
+  { iteration: 2, label: "Ingesta manual, normalización y deduplicación", status: "review" },
   { iteration: 3, label: "Búsqueda incremental bajo demanda", status: "pending" },
   { iteration: 4, label: "Matching determinista y explicable", status: "pending" },
   { iteration: 5, label: "Dashboard de oportunidades", status: "pending" },

@@ -45,6 +45,20 @@ Se evalúan antes que nada y sin LLM:
 - **Formación**: "título en Sistemas", "Bachelor's degree in CS".
 - Las fuentes estructuradas aprovechan sus campos (p. ej. GetOnBoard trae `seniority`, `modality`, `tags`, `desirable`).
 
+#### 2.1 Normalización de la vacante (implementada en la Iteración 2)
+
+Antes de evaluar, `backend/app/modules/discovery/normalize.py` y `quality.py` leen la vacante con reglas deterministas. Ante la duda devuelven "desconocido", nunca un valor supuesto:
+
+| Dato | Regla | Limitación conocida |
+|---|---|---|
+| Modalidad | Palabras clave ES/EN; "híbrido" gana; remoto y presencial a la vez → `unknown`; "no remoto" se respeta | Frases complejas ("remoto con viajes mensuales") |
+| Seniority | Desde el título: trainee/junior/semi-senior (Ssr, mid)/senior/lead/manager | Si el título no lo dice, queda vacío (no se infiere de la descripción) |
+| Salario | Monto o rango **con moneda explícita** (USD, ARS, EUR, "dólares", "pesos"); período por "mensual/anual" cerca | "$" solo se ignora (puede ser ARS o USD); no distingue bruto/neto |
+| Empresa | Sin acentos, sin sufijos legales (S.A., SRL, Inc, LLC…) | Marcas vs. razón social: se resuelven con `company_aliases` |
+| Ubicación | Alias de CABA y de "remoto" | Resto: texto normalizado sin geocodificar |
+| ¿Es vacante? | Al menos 2 familias de señales (requisitos, tareas, "buscamos", postulación, condiciones…); JSON-LD `JobPosting` siempre cuenta | Textos muy breves de reclutadores pueden quedar descartados: se restauran con un clic |
+| ¿Está cerrada? | Frases como "no longer accepting applications", "búsqueda finalizada" | — |
+
 ### 3. Veredictos
 
 | Veredicto | Valor | Significado |

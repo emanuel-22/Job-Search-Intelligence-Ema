@@ -8,7 +8,7 @@
 - [x] Estructura, documentación, ADRs, backend con config/logging/health, frontend, Docker Compose, lint/tests, CI.
 - [x] Redefinición de alcance v0.2 (PRD, ADRs 0011–0015, catálogo de fuentes).
 
-### E1 — Perfil profesional (Iteración 1) — en revisión
+### E1 — Perfil profesional (Iteración 1) — ✅
 - [x] US-1.1 Registrar mis **fuentes de perfil** (CVs, exportación de LinkedIn, sitio web, enlace de certificados, perfil de Platzi) sin que salgan de mi máquina.
 - [x] US-1.2 Obtener un **borrador** de perfil estructurado a partir de esas fuentes, que pueda revisar y corregir.
 - [~] US-1.3 Editar cada sección (experiencia, formación, certificaciones, skills, idiomas, preferencias). *Parcial: se edita el YAML y se reimporta (o `PUT /api/v1/profile`); la UI muestra el perfil y administra enlaces. Formularios por sección: pendiente.*
@@ -16,12 +16,12 @@
 - [x] US-1.5 Registrar varios CV base con etiquetas de foco.
 - [x] US-1.6 Configuración: proveedor `rules` por defecto, parámetros de búsqueda (`FIRST_SEARCH_DAYS=7`, `SEARCH_OVERLAP_MINUTES=60`), configuración de Anthropic conservada como opcional.
 
-### E2 — Discovery: ingesta y calidad (Iteración 2)
-- US-2.1 Puerto `SourceAdapter` y adaptador de importación manual (texto, URL, archivo).
-- US-2.2 Normalizar empresa, puesto, ubicación y modalidad.
-- US-2.3 Detectar duplicados y enlaces equivalentes.
-- US-2.4 Clasificar fechas (publicación, actualización, republicación) y su confianza.
-- US-2.5 Detectar contenido que no es una vacante y registrar el motivo de descarte (reversible).
+### E2 — Discovery: ingesta y calidad (Iteración 2) — en revisión
+- [x] US-2.1 Puerto `SourceAdapter` y adaptador de importación manual (texto, URL, archivo). *Texto pegado, página guardada (.html, con JSON-LD `JobPosting`) y archivo .json/.yaml con varias vacantes; la URL se guarda pero no se descarga (lectura de portales: R1).*
+- [x] US-2.2 Normalizar empresa, puesto, ubicación y modalidad.
+- [x] US-2.3 Detectar duplicados y enlaces equivalentes.
+- [x] US-2.4 Clasificar fechas (publicación, actualización, republicación) y su confianza.
+- [x] US-2.5 Detectar contenido que no es una vacante y registrar el motivo de descarte (reversible). *También detecta textos que indican búsqueda cerrada. El cierre por ausencia en 2 fotos (CA-QUAL-3) y la verificación de enlaces 404/410 van con las fuentes automáticas (Iteración 3).*
 
 ### E3 — Discovery: búsqueda bajo demanda (Iteración 3)
 - US-3.1 Botón "Buscar nuevas oportunidades" que busca desde la última ejecución exitosa de cada fuente.

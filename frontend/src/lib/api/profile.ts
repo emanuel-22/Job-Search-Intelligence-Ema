@@ -1,3 +1,7 @@
+import { apiRequest } from "./client";
+
+export { ApiError } from "./client";
+
 /**
  * Typed client for the profile API. Types mirror `backend/app/modules/profile/schemas.py`
  * (hand-written for now; generating them from OpenAPI is planned once the API grows).
@@ -130,41 +134,8 @@ export interface NewLinkSource {
   notes?: string;
 }
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
 const BASE = "/api/v1/profile";
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { "content-type": "application/json", ...init?.headers },
-  });
-  if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
-  }
-  return (response.status === 204 ? undefined : await response.json()) as T;
-}
-
-/** FastAPI returns `{detail: string}` for domain errors and `{detail: [{msg}]}` for validation. */
-async function errorMessage(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-    if (Array.isArray(body.detail)) {
-      return body.detail.map((item: { msg?: string }) => item.msg ?? "").join("; ");
-    }
-  } catch {
-    // Non-JSON body: fall through to the generic message.
-  }
-  return `Error ${response.status}`;
-}
+const request = <T>(path: string, init?: RequestInit) => apiRequest<T>(`${BASE}${path}`, init);
 
 export const profileApi = {
   get: () => request<Profile>(""),
