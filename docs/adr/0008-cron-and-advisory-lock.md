@@ -1,6 +1,6 @@
 # ADR-0008: Programación con cron y advisory lock de PostgreSQL
 
-- **Estado**: Aceptada
+- **Estado**: Reemplazada por [ADR-0011](0011-on-demand-incremental-search.md)
 - **Fecha**: 2026-12-19
 
 ## Contexto

@@ -1,53 +1,58 @@
 # Backlog priorizado
 
-Prioridad MoSCoW. Formato de historias: *Como usuario quiero… para…*. Los criterios de aceptación (CA) son verificables por tests.
+> v0.2 (2026-12-19). Prioridad MoSCoW. Historias: *Como usuario quiero… para…*. Los criterios de aceptación (CA) son verificables por tests.
 
 ## MVP (Must)
 
 ### E0 — Fundaciones ✅
-- [x] Estructura del repositorio y documentación base (PRD, arquitectura, modelo de datos, ADRs).
-- [x] Backend FastAPI con configuración por entorno, logging estructurado y `/health`, `/health/ready`.
-- [x] Frontend Next.js + Tailwind con página inicial accesible.
-- [x] Docker Compose (db, backend, frontend) sólo en `127.0.0.1`, puertos configurables.
-- [x] Lint/format (Ruff, ESLint, Prettier), tests (pytest, Vitest), CI en GitHub Actions.
+- [x] Estructura, documentación, ADRs, backend con config/logging/health, frontend, Docker Compose, lint/tests, CI.
+- [x] Redefinición de alcance v0.2 (PRD, ADRs 0011–0015, catálogo de fuentes).
 
-### E1 — Perfil profesional (manual)
-- US-1.1 Como usuario quiero cargar mi perfil desde un YAML/JSON para no tipearlo en formularios.
-- US-1.2 Como usuario quiero editar cada sección del perfil (experiencia, formación, skills, idiomas, preferencias).
-- US-1.3 Como usuario quiero que cada cambio cree una versión para saber con qué perfil se evaluó cada vacante.
-- US-1.4 Como usuario quiero registrar varios CV base con etiquetas de foco.
+### E1 — Perfil profesional (Iteración 1) — en revisión
+- [x] US-1.1 Registrar mis **fuentes de perfil** (CVs, exportación de LinkedIn, sitio web, enlace de certificados, perfil de Platzi) sin que salgan de mi máquina.
+- [x] US-1.2 Obtener un **borrador** de perfil estructurado a partir de esas fuentes, que pueda revisar y corregir.
+- [~] US-1.3 Editar cada sección (experiencia, formación, certificaciones, skills, idiomas, preferencias). *Parcial: se edita el YAML y se reimporta (o `PUT /api/v1/profile`); la UI muestra el perfil y administra enlaces. Formularios por sección: pendiente.*
+- [x] US-1.4 Que cada cambio cree una versión del perfil.
+- [x] US-1.5 Registrar varios CV base con etiquetas de foco.
+- [x] US-1.6 Configuración: proveedor `rules` por defecto, parámetros de búsqueda (`FIRST_SEARCH_DAYS=7`, `SEARCH_OVERLAP_MINUTES=60`), configuración de Anthropic conservada como opcional.
 
-### E2 — Ingesta
-- US-2.1 Puerto `SourceAdapter` y adaptador Fixture.
-- US-2.2 Importación manual de texto/URL/archivo.
-- US-2.3 Adaptador Greenhouse para portales oficiales de empresas configuradas.
-- US-2.4 Normalización (modalidad, ubicación, salario, canal de postulación).
-- US-2.5 Clasificación de fechas y deduplicación.
+### E2 — Discovery: ingesta y calidad (Iteración 2)
+- US-2.1 Puerto `SourceAdapter` y adaptador de importación manual (texto, URL, archivo).
+- US-2.2 Normalizar empresa, puesto, ubicación y modalidad.
+- US-2.3 Detectar duplicados y enlaces equivalentes.
+- US-2.4 Clasificar fechas (publicación, actualización, republicación) y su confianza.
+- US-2.5 Detectar contenido que no es una vacante y registrar el motivo de descarte (reversible).
 
-### E3 — Ejecución diaria
-- US-3.1 `jsi run-daily` con ventana de 24 h y advisory lock.
-- US-3.2 Reintentos acotados y aislamiento de fallos por fuente.
-- US-3.3 Registro de métricas por ejecución y por fuente; ejemplo de crontab.
+### E3 — Discovery: búsqueda bajo demanda (Iteración 3)
+- US-3.1 Botón "Buscar nuevas oportunidades" que busca desde la última ejecución exitosa de cada fuente.
+- US-3.2 Ver el progreso por fuente y el resultado de cada búsqueda.
+- US-3.3 Búsqueda por período personalizado.
+- US-3.4 Adaptadores GetOnBoard, Greenhouse, Lever, Ashby, Himalayas, Remotive con lista de seguimiento configurable.
+- US-3.5 Detectar vacantes cerradas y enlaces inválidos.
+- US-3.6 Armar la lista de seguimiento importando un subconjunto del registro de empleadores de career-ops (CC BY 4.0, con atribución) y startups de Startups Argentina con ATS detectado.
 
-### E4 — Evaluación
-- US-4.1 Filtros excluyentes configurables.
-- US-4.2 Scorer determinista con `scoring.yaml` versionado.
-- US-4.3 Proveedor mock determinista.
-- US-4.4 Proveedor Anthropic con structured outputs, validación, caché y presupuesto.
-- US-4.5 CV base recomendado y recomendación de postulación.
+### E4 — Job Matching (Iteración 4)
+- US-4.1 Filtros excluyentes según mis preferencias, con motivo.
+- US-4.2 Extracción de requisitos por reglas y diccionario de skills.
+- US-4.3 Score configurable y explicable, prioridad y recomendación.
+- US-4.4 CV base recomendado.
+- US-4.5 Ajustes de scoring por **alineación con mi objetivo profesional** y **señales de alerta** (red flags) configurables.
+- US-4.6 Proveedor asistido: exportar un paquete de evaluación para Claude/ChatGPT/Gemini e importar la respuesta validada.
 
-### E5 — Dashboard
-- US-5.1 Resumen de las últimas 24 h (confirmadas vs fecha no confirmada).
-- US-5.2 Tabla con filtros (puesto, empresa, modalidad, prioridad, compatibilidad) y buscador.
-- US-5.3 Detalle de oportunidad con todos los campos mínimos y desglose del score.
-- US-5.4 Gestión de estado de candidatura con historial.
-- US-5.5 Historial de ejecuciones.
+### E5 — Dashboard (Iteración 5)
+- US-5.1 Tabla con filtros (puesto, empresa, modalidad, prioridad, compatibilidad) y buscador.
+- US-5.2 Detalle con todos los campos mínimos y desglose del score.
+- US-5.3 Pestañas "Fecha no verificada" y "Descartadas"; historial de búsquedas.
 
-### E6 — Reportes
-- US-6.1 Export CSV (respeta filtros).
-- US-6.2 Reporte HTML diario en `data/private/reports/`.
+### E6 — Application Tracker (Iteración 6)
+- US-6.1 Cambiar el estado de candidatura con historial y nota.
+- US-6.2 Export CSV (respeta filtros) y reporte HTML de una búsqueda.
 
-## Release 1 (Should) — E7 a E10 · Release 2 (Could) — E11 a E14
+### E7 — Career Intelligence básico (Iteración 7)
+- US-7.1 Ver las skills más solicitadas y mis brechas recurrentes en las vacantes analizadas.
+- US-7.2 Ver los roles con mayor compatibilidad y las modalidades predominantes.
+
+## Release 1 (Should) · Release 2 (Could)
 
 Ver [`ROADMAP.md`](ROADMAP.md).
 
@@ -55,23 +60,28 @@ Ver [`ROADMAP.md`](ROADMAP.md).
 
 | Id | Criterio |
 |---|---|
-| CA-INGEST-1 | Dada una misma vacante en Fixture y Greenhouse, tras dos `run-daily` existe 1 `job_posting` y ≥ 2 `job_sighting`. |
-| CA-DATE-1 | Una vacante sin fecha verificable queda `date_confidence=unknown`, no aparece en el reporte confirmado y sí en "fecha no confirmada". |
-| CA-DATE-2 | Ejecución 07:30 ART (10:30 UTC): sólo entran vacantes con `posted_at`/`reposted_at` en `[10:30 UTC del día anterior, 10:30 UTC)`. |
-| CA-RUN-1 | Dos `run-daily` concurrentes → el segundo termina con `skipped_locked` sin procesar. |
-| CA-RUN-2 | Cada ejecución registra duración, resultados por fuente, errores y llamadas/tokens de API. |
-| CA-EVAL-1 | Con `LLM_PROVIDER=mock`, misma vacante + misma versión de perfil → mismo score exacto. |
-| CA-EVAL-2 | Vacante presencial fuera de la zona permitida → `excluded` con motivo explícito. |
-| CA-EVAL-3 | Salida LLM que referencia un item de perfil inexistente → degradada a `unknown` y registrada. |
-| CA-EVAL-4 | Superado el presupuesto diario → evaluaciones restantes `pending_budget`, sin llamadas externas. |
-| CA-PRIV-1 | Con `ALLOW_EXTERNAL_LLM=false` no se realiza ninguna llamada externa de LLM (test). |
-| CA-UI-1 | El dashboard permite filtrar, buscar, ver detalle con todos los campos mínimos y cambiar el estado de candidatura; navegable por teclado. |
-| CA-REP-1 | Export CSV con filtros aplicados; reporte HTML diario generado en `data/private/reports/`. |
+| CA-SEARCH-1 | Primera búsqueda de una fuente: ventana `[inicio − 7 días, inicio)`. Siguientes: `[cursor − 60 min, inicio)`. |
+| CA-SEARCH-2 | Si una fuente falla, su cursor no cambia y la siguiente búsqueda cubre su período completo; las demás fuentes avanzan. |
+| CA-SEARCH-3 | Una búsqueda personalizada no modifica ningún cursor. |
+| CA-SEARCH-4 | Con una búsqueda activa, iniciar otra devuelve `409` con el id de la activa. |
+| CA-SEARCH-5 | Una búsqueda sin heartbeat reciente al reiniciar el backend queda `interrupted` y sus cursores sin cambios. |
+| CA-SEARCH-6 | El progreso por fuente y los totales (nuevas, actualizadas, duplicadas, descartadas, fecha no verificada, errores, duración) se pueden consultar durante y después de la búsqueda. |
+| CA-QUAL-1 | La misma vacante en dos fuentes, o con URLs equivalentes (tracking distinto), produce 1 `job_posting` y 2 `job_sighting`. |
+| CA-QUAL-2 | Un cambio de `source_updated_at` o de contenido actualiza la vacante existente; no crea una nueva ni la cuenta como nueva. |
+| CA-QUAL-3 | Una vacante ausente en 2 fotos exitosas consecutivas de su fuente queda `closed` con `closed_at`. |
+| CA-QUAL-4 | Un texto que no es una vacante queda descartado con motivo `not_a_job`, y el descarte se puede revertir. |
+| CA-DATE-1 | Una vacante sin fecha verificable no cuenta como nueva y aparece en "Fecha no verificada". |
+| CA-MATCH-1 | Con `LLM_PROVIDER=rules`, misma vacante + misma versión de perfil → mismo score exacto. |
+| CA-MATCH-2 | Una vacante presencial fuera de la zona permitida queda `excluded` con motivo explícito. |
+| CA-PRIV-1 | Con `ALLOW_EXTERNAL_LLM=false` no se realiza ninguna llamada a un proveedor de IA externo (test). |
+| CA-UI-1 | El dashboard permite iniciar una búsqueda, ver su progreso, filtrar, buscar, ver el detalle y cambiar el estado de candidatura; navegable por teclado. |
+| CA-REP-1 | Export CSV con filtros aplicados; reporte HTML de una búsqueda en `data/private/reports/`. |
+| CA-INTEL-1 | El ranking de skills demandadas y brechas se calcula sólo sobre vacantes analizadas y lo indica explícitamente. |
 | CA-SEC-1 | Ningún test, fixture ni commit contiene datos personales reales; `.env` y `data/private/` en `.gitignore`. |
 
 ## Definición de Hecho (DoD)
 
-- Código con tests (unitarios y, si toca BD o HTTP, de integración) y CI verde.
+- Código con tests (unitarios; integración si toca BD o HTTP, con respuestas grabadas, sin red) y CI verde.
 - Lint y formato sin errores.
 - Documentación actualizada (y ADR si hubo una decisión arquitectónica).
 - Sin secretos ni datos personales en el diff.

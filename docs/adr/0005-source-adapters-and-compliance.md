@@ -1,6 +1,6 @@
 # ADR-0005: Adaptadores de fuentes y política de cumplimiento
 
-- **Estado**: Aceptada
+- **Estado**: Reemplazada por [ADR-0014](0014-zero-cost-sources.md)
 - **Fecha**: 2026-12-19
 
 ## Contexto

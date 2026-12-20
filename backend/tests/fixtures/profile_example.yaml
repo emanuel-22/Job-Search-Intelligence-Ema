@@ -1,0 +1,55 @@
+# Fictitious profile used by tests and as a template. Never put real personal data here.
+profile:
+  basics:
+    full_name: Ana Ejemplo
+    headline: Backend Developer
+    location: Córdoba, Argentina
+    website_url: https://ana-ejemplo.example/
+  experience:
+    - key: acme-backend
+      company: ACME SRL
+      role: Backend Developer
+      work_mode: remote
+      start: 2022-03
+      is_current: true
+      skills: [Python, FastAPI, PostgreSQL]
+      source_keys: [cv-backend]
+    - key: beta-analyst
+      company: Beta SA
+      role: Functional Analyst
+      start: 2019-01
+      end: 2022-02
+      source_keys: [cv-backend]
+  education:
+    - key: lic-sistemas
+      institution: Universidad Ejemplo
+      degree: Licenciatura en Sistemas
+      status: completed
+      end: "2018"
+      source_keys: [cv-backend]
+  certifications:
+    - key: scrum-cert
+      name: Scrum Foundation
+      issuer: Example Cert Org
+      issued: 2021-05
+      source_keys: [web]
+  languages:
+    - { name: Español, level: native }
+    - { name: Inglés, level: B2 }
+  skills:
+    - { name: Python, category: technical, level: 4, evidence: [acme-backend] }
+    - { name: Scrum, category: methodology, evidence: [scrum-cert, beta-analyst] }
+  preferences:
+    target_roles: [Backend Developer]
+    work_modes: [remote, hybrid]
+    allowed_locations: [Argentina]
+    north_star: Backend con foco en IA aplicada
+sources:
+  - { key: cv-backend, kind: cv_file, label: CV Backend, file_path: profile/cv/cv_backend.docx }
+  - { key: web, kind: website, label: Sitio personal, url: https://ana-ejemplo.example/ }
+cv_documents:
+  - key: backend
+    label: CV Backend
+    file_path: profile/cv/cv_backend.docx
+    language: es
+    focus_tags: [backend, python]

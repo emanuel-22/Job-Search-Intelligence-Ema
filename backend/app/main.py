@@ -1,12 +1,22 @@
 """FastAPI application factory."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.config import get_settings
+from app.core.errors import ConflictError, DomainError, DomainValidationError, NotFoundError
 from app.health import router as health_router
 from app.logging_config import configure_logging, get_logger
+from app.modules.profile.router import router as profile_router
+
+_STATUS_BY_ERROR = {NotFoundError: 404, ConflictError: 409, DomainValidationError: 422}
+
+
+async def _domain_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+    status_code = next((s for t, s in _STATUS_BY_ERROR.items() if isinstance(exc, t)), 400)
+    return JSONResponse(status_code=status_code, content={"detail": str(exc)})
 
 
 def create_app() -> FastAPI:
@@ -24,8 +34,9 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_exception_handler(DomainError, _domain_error_handler)
     app.include_router(health_router)
-    # Business routers are mounted under /api/v1 as modules are implemented.
+    app.include_router(profile_router)
 
     get_logger(__name__).info(
         "app_started", env=settings.app_env, llm_provider=settings.llm_provider

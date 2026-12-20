@@ -1,6 +1,6 @@
 # ADR-0006: Modelo de fechas en UTC con nivel de confianza
 
-- **Estado**: Aceptada
+- **Estado**: Reemplazada por [ADR-0015](0015-dates-model-v2.md)
 - **Fecha**: 2026-12-19
 
 ## Contexto

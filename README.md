@@ -1,16 +1,19 @@
 # Job Search Intelligence System Ema (JSIS Ema)
 
-Sistema personal para **descubrir vacantes laborales a diario, evaluarlas contra un perfil profesional con IA explicable y gestionar candidaturas**, sin perder el control de las decisiones de postulación.
+Sistema personal para **descubrir, centralizar, evaluar, priorizar y gestionar oportunidades laborales**, con costo operativo cero y sin perder el control de las decisiones de postulación.
 
-> Estado: **Iteración 0 — fundaciones** ✅ · Ver el [roadmap](docs/ROADMAP.md).
+> Estado: **Iteración 0 + redefinición de alcance v0.2** ✅ · Ver el [roadmap](docs/ROADMAP.md).
 
 ## Qué hace (MVP)
 
-- Ingesta de vacantes desde fuentes **autorizadas** (portales oficiales de empresas, importación manual, fixtures) con deduplicación y verificación de fechas.
-- Ejecución diaria a las 07:30 (America/Argentina/Buenos_Aires) que considera sólo las publicaciones de las últimas 24 h.
-- Score de **compatibilidad estimada** 0–100: el LLM clasifica requisitos y un algoritmo determinista calcula el puntaje ([por qué](docs/adr/0003-hybrid-scoring.md)).
-- Dashboard con filtros, detalle, seguimiento de candidaturas, export CSV y reporte HTML diario.
-- Funciona **100 % offline** con datos de prueba y un proveedor LLM simulado. Claude (Anthropic) es opcional y requiere opt-in explícito.
+Cuatro módulos sobre un perfil profesional versionado:
+
+- **Job Discovery**: botón *"Buscar nuevas oportunidades"* que busca de forma incremental en fuentes **autorizadas y gratuitas** (portales ATS de empresas, GetOnBoard, agregadores remotos, importación manual), desde la última búsqueda exitosa de cada fuente, con deduplicación, normalización y verificación de fechas ([catálogo de fuentes](docs/SOURCES_POLICY.md)).
+- **Job Matching**: score de **compatibilidad estimada** 0–100 con un motor **determinista** y explicable; IA opcional (Ollama local o Claude) con la misma interfaz ([por qué](docs/adr/0012-zero-cost-ai-providers.md)).
+- **Application Tracker**: estados de candidatura con historial, export CSV y reporte HTML.
+- **Career Intelligence**: skills más solicitadas y brechas recurrentes en las vacantes analizadas.
+
+Funciona **100 % local y sin servicios pagos**. Cualquier proveedor de IA externo requiere opt-in explícito.
 
 Lo que **no** hace: postular, enviar CVs ni mensajes automáticamente; scraping no autorizado; automatizar sesiones personales.
 
@@ -22,8 +25,10 @@ FastAPI · SQLAlchemy 2.0 · Alembic · Pydantic 2 · PostgreSQL 18 · Next.js 1
 
 Requisitos: Docker con Compose. Opcionales para desarrollo local: [uv](https://docs.astral.sh/uv/) y Node.js ≥ 22.18.
 
-cp .env.example .env          # ajustar contraseñas y, si hace falta, puertos del host  
-docker compose up --build -d  # o: make up
+```bash
+cp .env.example .env          # ajustar contraseñas y, si hace falta, puertos del host
+docker compose up --build -d  # o: make up (aplica las migraciones al iniciar el backend)
+```
 
 | Servicio | URL por defecto |
 |---|---|
@@ -32,6 +37,23 @@ docker compose up --build -d  # o: make up
 | Documentación OpenAPI | http://127.0.0.1:8000/docs |
 
 Si un puerto ya está ocupado, cambiar `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` o `DB_HOST_PORT` en `.env`.
+
+### Cargar tu perfil
+
+1. Guardá tus CVs en `data/private/profile/cv/` (carpeta ignorada por Git).
+2. Escribí `data/private/profile/profile.yaml` con el formato de [`backend/tests/fixtures/profile_example.yaml`](backend/tests/fixtures/profile_example.yaml) (datos ficticios).
+3. Importalo (cada cambio de contenido crea una versión nueva):
+
+```bash
+docker compose exec backend jsi profile import data/private/profile/profile.yaml --note "motivo del cambio"
+docker compose exec backend jsi profile export data/private/profile/export.yaml   # copia del perfil actual
+```
+
+4. Revisalo en http://127.0.0.1:3000/perfil. Ahí también podés agregar o quitar **enlaces** (sitio web, certificados, perfiles en plataformas). Registrar un enlace no hace que el sistema entre a esa página.
+
+### Problemas frecuentes
+
+- **`/health/ready` responde `"database": "unreachable"`**: mirá `docker compose logs backend`. Si dice `password authentication failed`, el volumen de PostgreSQL se creó con otra contraseña (PostgreSQL sólo lee `POSTGRES_PASSWORD` la primera vez). Alineala con: `docker compose exec db psql -U jsi -d jsi -c "ALTER USER jsi WITH PASSWORD '<la de tu .env>'"`, o borrá el volumen con `docker compose down -v` (**borra los datos**).
 
 ## Desarrollo
 

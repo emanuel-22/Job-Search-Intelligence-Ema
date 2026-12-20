@@ -1,6 +1,6 @@
 # ADR-0004: Puerto LLMProvider con mock por defecto
 
-- **Estado**: Aceptada
+- **Estado**: Reemplazada por [ADR-0012](0012-zero-cost-ai-providers.md)
 - **Fecha**: 2026-12-19
 
 ## Contexto

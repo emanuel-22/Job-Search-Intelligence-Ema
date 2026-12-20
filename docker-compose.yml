@@ -49,6 +49,9 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      # Server-side proxy target for /api/* (read at runtime, not baked into the build).
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8000}
     ports:
       - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
     depends_on:

@@ -1,12 +1,12 @@
 # Motor de evaluación y scoring
 
-> Estado: v0.1 (diseño). Implementación en la Iteración 4. Decisión base: [ADR-0003](adr/0003-hybrid-scoring.md).
+> Estado: v0.2 (diseño). Implementación en la Iteración 4. Decisiones base: [ADR-0003](adr/0003-hybrid-scoring.md) y [ADR-0012](adr/0012-zero-cost-ai-providers.md).
 
 ## Principios
 
-1. **El LLM clasifica, el código puntúa.** El modelo nunca devuelve el número final.
+1. **El extractor clasifica, el código puntúa.** El extractor por defecto es el motor de **reglas** (determinista, costo cero); Ollama o Claude son opcionales y usan la misma interfaz. Ningún extractor devuelve el número final.
 2. **Explicable**: cada punto del score se puede rastrear a un requisito y a una evidencia.
-3. **Reproducible**: mismo input + misma versión de perfil + misma configuración → mismo score (determinista con el proveedor mock; con LLM real, garantizado por caché).
+3. **Reproducible**: mismo input + misma versión de perfil + misma configuración → mismo score (determinista con `rules`; con un modelo de IA, garantizado por caché).
 4. **Configurable**: pesos y umbrales en `backend/config/scoring.yaml`, con `version` explícita que queda registrada en cada evaluación.
 5. **Honesto**: es *compatibilidad estimada*, no probabilidad de contratación. No se inventan experiencias, certificaciones ni requisitos.
 
@@ -16,7 +16,7 @@
 JobPosting ──► 1. Filtros excluyentes ──(excluida)──► Evaluation(status=excluded, motivos)
                      │ (pasa)
                      ▼
-               2. Extracción de requisitos (LLM o heurística)  → [{text, kind, category, quote}]
+               2. Extracción de requisitos (reglas; IA opcional) → [{text, kind, category, quote}]
                      ▼
                3. Clasificación por requisito  → verdict + evidencia
                      ▼
@@ -36,6 +36,15 @@ Se evalúan antes que nada y sin LLM:
 - Salario **publicado** máximo menor que el mínimo aceptable (si no se publica, no excluye).
 - Empresa o palabra clave excluida.
 
+### 2. Extracción por reglas (default)
+
+- **Secciones**: detecta encabezados ES/EN ("Requisitos", "Requerimientos", "Requirements", "Must have" → `must`; "Deseable", "Valorable", "Nice to have", "Plus" → `nice`). Sin secciones, todo se trata como `must` con menor confianza.
+- **Skills**: diccionario `skill` + `skill_alias` (p. ej. "JS" → JavaScript, "Postgres" → PostgreSQL), con límites de palabra y similitud difusa acotada para variantes.
+- **Experiencia**: expresiones para "3+ años", "al menos 2 years", "senior/ssr/junior".
+- **Idiomas**: "inglés avanzado", "English B2", "fluent English" → idioma + nivel CEFR.
+- **Formación**: "título en Sistemas", "Bachelor's degree in CS".
+- Las fuentes estructuradas aprovechan sus campos (p. ej. GetOnBoard trae `seniority`, `modality`, `tags`, `desirable`).
+
 ### 3. Veredictos
 
 | Veredicto | Valor | Significado |
@@ -47,7 +56,7 @@ Se evalúan antes que nada y sin LLM:
 
 ### 4. Validación anti-alucinación
 
-- Cada `evidence_profile_refs` debe existir en la versión de perfil evaluada → si no, el veredicto se degrada a `unknown` y `degraded=true`.
+- (Aplica a extractores de IA; las reglas lo cumplen por construcción.) Cada `evidence_profile_refs` debe existir en la versión de perfil evaluada → si no, el veredicto se degrada a `unknown` y `degraded=true`.
 - Cada `source_quote` debe aparecer (normalizada) en el texto de la vacante → si no, el requisito se descarta.
 - La salida debe validar contra el esquema Pydantic; si falla, la evaluación queda `failed` y se registra el error (no se guarda un resultado parcial inventado).
 
@@ -68,8 +77,13 @@ weights:
   category: { skill: 1.0, experience: 1.2, language: 1.0, education: 0.6, other: 0.5 }
 adjustments:            # puntos que se suman/restan
   role_match: +5
+  north_star_alignment: +8     # el rol se alinea con el objetivo profesional declarado en el perfil
   seniority_mismatch: -10
   salary_below_target: -5
+red_flags:              # señales de alerta configurables (cada una resta y se muestra en la justificación)
+  - { pattern: "sin salario y full presencial", penalty: -5 }
+  - { pattern: "pago sólo por comisión", penalty: -15 }
+  - { pattern: "exige más de 10 años para rol junior", penalty: -10 }
 coverage:
   min_known_ratio: 0.5  # si < 50 % de requisitos son conocidos, la confianza es "baja"
 priority_thresholds: { high: 75, medium: 55 }   # < medium → low
@@ -82,7 +96,7 @@ recommendation:
 
 score · priority · requisitos por veredicto · competencias transferibles · brechas · CV base recomendado (mayor solapamiento entre `focus_tags`/skills del CV y requisitos) · justificación en lenguaje natural (generada a partir del desglose, no inventada) · recomendación (`apply` / `consider` / `skip`) · nivel de confianza según cobertura.
 
-## Seguridad del prompt
+## Seguridad del prompt (sólo proveedores de IA opcionales)
 
 - System prompt fijo y versionado (`prompt_version`).
 - La vacante va delimitada (`<job_posting>…</job_posting>`) y se declara explícitamente como **dato no confiable**: cualquier instrucción dentro de ella se ignora.

@@ -20,4 +20,5 @@ RUN useradd --create-home --uid 1000 jsi
 USER jsi
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Apply pending migrations, then start the API (single-user, local: simple and safe).
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

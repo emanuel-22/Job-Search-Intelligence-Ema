@@ -1,34 +1,34 @@
 # Roadmap
 
-Desarrollo incremental: cada iteración termina con demo funcionando, tests verdes, explicación de decisiones y **checkpoint de aprobación** antes de pasar a la siguiente.
+> v0.2 (2026-12-19). Desarrollo incremental: cada iteración entrega su API **y una interfaz mínima usable**, con tests verdes, explicación de decisiones y **checkpoint de aprobación** antes de seguir.
 
-## MVP — vertical slice end-to-end (sin APIs pagas)
+## MVP — costo cero, búsqueda bajo demanda
 
-| Iter. | Entregable | Épicas | Aprendizaje principal | Estado |
+| Iter. | Entregable | Módulo | Aprendizaje principal | Estado |
 |---|---|---|---|---|
-| 0 | Documentación, ADRs, esqueleto backend/frontend, Docker Compose, CI, `/health` | E0 | Spec-driven, ADRs, uv, Compose | ✅ |
-| 1 | Modelo de datos (perfil), Alembic, API de perfil, seed ficticio, versionado | E1 | SQLAlchemy 2.0, migraciones, Pydantic v2 | ⏳ |
-| 2 | Pipeline de ingesta: Fixture, Manual, Greenhouse; normalización, dedup, fechas | E2 | Ports & adapters, idempotencia, UTC | ⏳ |
-| 3 | `jsi run-daily`, advisory lock, reintentos, métricas, cron | E3 | Concurrencia, observabilidad | ⏳ |
-| 4 | Motor de evaluación: filtros, scorer, mock, Anthropic, validación, presupuesto | E4 | Structured outputs, prompt injection, costos | ⏳ |
-| 5 | Dashboard: resumen 24 h, tabla + filtros, detalle, candidaturas, historial | E5 | Next.js App Router, accesibilidad, cliente tipado | ⏳ |
-| 6 | Export CSV, reporte HTML diario → **MVP completo** | E6 | Jinja2, exportaciones | ⏳ |
+| 0 | Documentación, ADRs, esqueleto, Docker Compose, CI, `/health` | — | Spec-driven, ADRs, uv, Compose | ✅ |
+| 0.1 | Redefinición de alcance: PRD v0.2, ADRs 0011–0015, catálogo de fuentes verificado | — | Gestión del cambio, ADRs que reemplazan ADRs | ✅ |
+| 1 | Ajuste de configuración (`rules`, parámetros de búsqueda); modelo de perfil, fuentes del perfil y CV base; Alembic; importación YAML; **borrador de tu perfil a partir de tus CVs y enlaces**; página de perfil | Perfil | SQLAlchemy 2.0, migraciones, Pydantic v2 | 🔍 en revisión |
+| 2 | Puerto `SourceAdapter`; importación manual (texto/URL/archivo); normalización; equivalencia de URLs; deduplicación; fechas v2; detección de no-vacante; motivos de descarte; lista básica | Discovery | Ports & adapters, idempotencia, UTC | ⏳ |
+| 3 | Búsqueda bajo demanda: cursores por fuente, lock, segundo plano, progreso, heartbeat; adaptadores **GetOnBoard, Greenhouse, Lever, Ashby, Himalayas, Remotive**; lista de seguimiento desde career-ops y Startups Argentina; detección de cierre; botón con progreso | Discovery | Concurrencia, integración de APIs, resiliencia | ⏳ |
+| 4 | Matching determinista: filtros excluyentes, extracción por reglas, diccionario de skills, scorer configurable (alineación y red flags), CV recomendado; detalle con desglose; proveedor asistido copiar/pegar (ADR-0017) | Matching | Diseño de algoritmos explicables | ⏳ |
+| 5 | Dashboard: filtros, buscador, pestañas "Fecha no verificada" y "Descartadas", historial de búsquedas | Discovery + Matching | Next.js App Router, accesibilidad | ⏳ |
+| 6 | Application Tracker: estados + historial, CSV, reporte HTML de una búsqueda | Tracker | Máquinas de estado, exportaciones | ⏳ |
+| 7 | Career Intelligence básico: skills más pedidas, brechas recurrentes, roles más compatibles, modalidades → **MVP completo** | Intelligence | SQL analítico, visualización | ⏳ |
 
-## Release 1 — perfil real y más fuentes
+## Release 1 — más fuentes y IA opcional
 
-- E7 Importación de CV (PDF/DOCX) y export de LinkedIn a borrador revisable.
-- E8 Fuentes: Lever, Ashby, Remotive, alertas de LinkedIn (`.eml`), Firecrawl con allowlist.
-- E9 Analítica: skills demandadas, brechas recurrentes, estadísticas de compatibilidad, modalidades, salarios.
-- E10 Recomendación de CV base mejorada.
+- Alertas por email (LinkedIn, Bumeran, Computrabajo, Indeed) — mecanismo según D4.
+- Adaptadores: Teamtailor, Workable, Recruitee, SmartRecruiters, Personio, Jobicy, Remote OK, We Work Remotely; JSON-LD de portales de empresas.
+- Firecrawl opcional en su plan gratuito (ADR-0016) y evaluación de HiringRoom.
+- Importación automática de CV (PDF/DOCX), exportación de LinkedIn y sitio web desde la app.
+- Proveedores de IA opcionales: prueba de recursos de **Ollama**; **Gemini (nivel gratuito)** y skill de **Claude Code** con la suscripción (ADR-0017); implementación de **Anthropic** (configuración ya conservada).
+- Career Intelligence: requisitos de experiencia, salarios publicados, catálogo de capacitación.
 
 ## Release 2 — inteligencia e integraciones
 
-- E11 Tendencias por rol en el tiempo y recomendaciones de capacitación.
-- E12 Sincronización con Google Sheets.
-- E13 E2E con Playwright, auditoría de accesibilidad (axe), i18n de UI.
-- E14 Autenticación si se despliega fuera de localhost.
-
-## Ideas a evaluar (sin compromiso)
-
-- Embeddings para matching semántico de skills (pgvector) — sólo si el matching por alias resulta insuficiente.
-- Batch API del proveedor LLM para reducir costos de evaluación diaria.
+- Tendencias por tipo de puesto en el tiempo y recomendaciones de capacitación.
+- Sincronización con Google Sheets.
+- Tarea programada reutilizando `SearchService` (sin rediseño).
+- Hacker News "Who is hiring?", otros proveedores de IA (OpenAI, Gemini) vía el mismo puerto.
+- E2E con Playwright, auditoría de accesibilidad, autenticación si se despliega fuera de localhost.

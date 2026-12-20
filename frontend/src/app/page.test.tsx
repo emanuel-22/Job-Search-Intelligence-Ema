@@ -7,6 +7,6 @@ describe("Home page", () => {
   it("renders the main heading and the MVP roadmap", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Panel en construcción");
-    expect(screen.getAllByRole("listitem")).toHaveLength(7);
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
   });
 });

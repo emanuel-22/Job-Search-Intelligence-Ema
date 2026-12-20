@@ -8,8 +8,18 @@ from app.core.clock import FixedClock
 
 def test_external_llm_disabled_by_default():
     settings = Settings(_env_file=None)
-    assert settings.llm_provider == "mock"
+    assert settings.llm_provider == "rules"
     assert settings.external_llm_enabled is False
+
+
+def test_legacy_mock_provider_maps_to_rules():
+    assert Settings(_env_file=None, llm_provider="mock").llm_provider == "rules"
+
+
+def test_local_and_assisted_providers_are_never_external():
+    for provider in ("rules", "assisted", "ollama"):
+        settings = Settings(_env_file=None, llm_provider=provider, allow_external_llm=True)
+        assert settings.external_llm_enabled is False
 
 
 def test_external_llm_requires_explicit_opt_in():

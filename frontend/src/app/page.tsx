@@ -1,12 +1,27 @@
-const roadmap = [
-  { iteration: 0, label: "Fundaciones y documentación", done: true },
-  { iteration: 1, label: "Modelo de datos y perfil profesional", done: false },
-  { iteration: 2, label: "Pipeline de ingesta de vacantes", done: false },
-  { iteration: 3, label: "Ejecución diaria automatizada", done: false },
-  { iteration: 4, label: "Motor de evaluación con IA", done: false },
-  { iteration: 5, label: "Dashboard de oportunidades", done: false },
-  { iteration: 6, label: "Exportación CSV y reportes HTML", done: false },
+type Status = "done" | "review" | "pending";
+
+const roadmap: { iteration: number; label: string; status: Status }[] = [
+  { iteration: 0, label: "Fundaciones y documentación", status: "done" },
+  { iteration: 1, label: "Perfil profesional, fuentes y CVs base", status: "review" },
+  { iteration: 2, label: "Ingesta manual, normalización y deduplicación", status: "pending" },
+  { iteration: 3, label: "Búsqueda incremental bajo demanda", status: "pending" },
+  { iteration: 4, label: "Matching determinista y explicable", status: "pending" },
+  { iteration: 5, label: "Dashboard de oportunidades", status: "pending" },
+  { iteration: 6, label: "Seguimiento de postulaciones", status: "pending" },
+  { iteration: 7, label: "Career Intelligence básico", status: "pending" },
 ];
+
+const STATUS_LABEL: Record<Status, string> = {
+  done: "Completada",
+  review: "En revisión",
+  pending: "Pendiente",
+};
+
+const STATUS_CLASS: Record<Status, string> = {
+  done: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100",
+  review: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100",
+  pending: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+};
 
 export default function Home() {
   return (
@@ -35,13 +50,9 @@ export default function Home() {
                 {item.label}
               </span>
               <span
-                className={
-                  item.done
-                    ? "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100"
-                    : "rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                }
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[item.status]}`}
               >
-                {item.done ? "Completada" : "Pendiente"}
+                {STATUS_LABEL[item.status]}
               </span>
             </li>
           ))}
