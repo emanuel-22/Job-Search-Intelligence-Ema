@@ -2,7 +2,7 @@
 
 Sistema personal para **descubrir, centralizar, evaluar, priorizar y gestionar oportunidades laborales**, con costo operativo cero y sin perder el control de las decisiones de postulación.
 
-> Estado: Iteraciones 0–6 ✅ · Ver el [roadmap](docs/ROADMAP.md).
+> Estado: **MVP completo** (Iteraciones 0–7 ✅) · Ver el [roadmap](docs/ROADMAP.md).
 
 ## Qué hace (MVP)
 
@@ -131,6 +131,16 @@ En **Búsquedas** está el historial completo, con los resultados por fuente y u
 - **Candidaturas** lista todo lo registrado, con conteos por estado.
 - En **Vacantes**, **Exportar CSV** descarga el listado con los filtros actuales (todas las páginas).
 - En **Búsquedas**, cada búsqueda tiene su **reporte HTML**: **Ver reporte HTML** lo abre en una pestaña nueva y **Guardar reporte** lo escribe en `data/private/reports/` (excluido de Git).
+
+### Inteligencia de carrera
+
+En **Inteligencia** ves, sobre las vacantes que la app analizó:
+- las habilidades más pedidas;
+- las brechas que se repiten y lo que cumplís sólo en parte;
+- los roles con mayor compatibilidad;
+- las modalidades.
+
+Por defecto cuenta las vacantes abiertas; con **Todas** suma las descartadas y cerradas. Describe esas vacantes, no el mercado laboral en general.
 
 ### Problemas frecuentes
 

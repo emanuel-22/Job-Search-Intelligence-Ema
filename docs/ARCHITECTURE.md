@@ -34,10 +34,10 @@ app/
     matching/      # Job Matching: hard_filters, extraction, scorer, cv_recommendation, ai/{rules,ollama,anthropic}
     dashboard/     # sólo lectura (ADR-0019): listado filtrado, resumen, export CSV y reporte HTML (ADR-0020)
     tracker/       # Application Tracker: máquina de estados de candidatura e historial (ADR-0020)
-    intelligence/  # Career Intelligence: demanda de skills, brechas, roles compatibles
+    intelligence/  # sólo lectura (ADR-0021): skills más pedidas, brechas, roles y modalidades
 ```
 
-Estructura interna de cada (sub)módulo: `models.py` (ORM) · `schemas.py` (Pydantic) · `repository.py` · `service.py` · `router.py`. Dependencias: `router → service → repository → models`. Entre módulos sólo se usan servicios públicos. Excepción: el módulo de lectura `dashboard` consulta en SQL los modelos de discovery, matching y tracker para filtrar y paginar en la base (ADR-0019, ADR-0020).
+Estructura interna de cada (sub)módulo: `models.py` (ORM) · `schemas.py` (Pydantic) · `repository.py` · `service.py` · `router.py`. Dependencias: `router → service → repository → models`. Entre módulos sólo se usan servicios públicos. Excepción: el módulo de lectura `dashboard` consulta en SQL los modelos de discovery, matching y tracker para filtrar y paginar en la base (ADR-0019, ADR-0020); `intelligence` hace lo mismo para calcular agregados (ADR-0021).
 
 ## 3. Búsqueda incremental bajo demanda (ADR-0011)
 

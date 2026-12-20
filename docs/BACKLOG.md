@@ -48,9 +48,9 @@
 - [x] US-6.1 Cambiar el estado de candidatura con historial y nota. *Máquina de estados con transiciones permitidas, notas sin cambio de estado y correcciones marcadas (ADR-0020). Fecha del hecho (puede ser anterior), CV usado y fecha de postulación. Panel en el detalle de cada vacante, filtro "Candidatura" en el listado y página /candidaturas con conteos por estado.*
 - [x] US-6.2 Export CSV (respeta filtros) y reporte HTML de una búsqueda. *CSV con los filtros, pestaña y orden actuales, protegido contra fórmulas. Reporte HTML desde /busquedas: se ve en una pestaña nueva o se guarda en `data/private/reports/`.*
 
-### E7 — Career Intelligence básico (Iteración 7)
-- US-7.1 Ver las skills más solicitadas y mis brechas recurrentes en las vacantes analizadas.
-- US-7.2 Ver los roles con mayor compatibilidad y las modalidades predominantes.
+### E7 — Career Intelligence básico (Iteración 7) — ✅
+- [x] US-7.1 Ver las skills más solicitadas y mis brechas recurrentes en las vacantes analizadas. *Página /inteligencia: habilidades más pedidas (cada vacante cuenta una vez) con la cobertura de tu perfil; brechas (no cumplís) y "a reforzar" (cumplís en parte) por separado (ADR-0021).*
+- [x] US-7.2 Ver los roles con mayor compatibilidad y las modalidades predominantes. *Promedio, máximo y prioridad alta por rol (avisa cuando hay pocas vacantes) y por modalidad. Todo rotulado "sobre N vacantes analizadas" (CA-INTEL-1), sólo abiertas o todas.*
 
 ## Release 1 (Should) · Release 2 (Could)
 

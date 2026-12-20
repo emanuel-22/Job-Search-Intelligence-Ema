@@ -182,6 +182,15 @@ Exportaciones (sin tablas, módulo `dashboard`):
 - **CSV** del listado con los mismos filtros (hasta 5000 filas);
 - **reporte HTML** de una búsqueda, guardado en `data/private/reports/busqueda-<AAAAMMDD-HHMM>-<id>.html` (hora local de `APP_TIMEZONE`).
 
-## Career Intelligence
+## Career Intelligence (Iteración 7)
 
-Sin tablas propias en el MVP: **vistas/consultas agregadas** sobre `requirement_assessments` (incluida su columna `skill`), `evaluations` y `job_postings` (skills más solicitadas, brechas recurrentes, roles con mayor compatibilidad, modalidades). En R1/R2 se evalúa `learning_resource` (catálogo configurable de capacitación vinculado a skills) y snapshots periódicos para tendencias.
+No tiene tablas propias (ADR-0021). `GET /api/v1/intelligence` agrega en SQL sobre las **vacantes analizadas**: las que tienen una evaluación `completed`, sólo las abiertas por defecto (`scope=all` suma descartadas y cerradas).
+
+- **Habilidades más pedidas**: `requirement_assessments.skill`, contando cada vacante una vez, con su cobertura por veredicto.
+- **Brechas** (`unmet`) y **a reforzar** (`partial`): agrupadas por `coalesce(skill, text)` y categoría.
+- **Roles**: `evaluations.role_family`, con promedio y máximo de `score` y cantidad de prioridad alta.
+- **Modalidades**: `job_postings.work_mode`, con participación y promedio.
+
+Las vacantes excluidas por un filtro y las que no tienen evaluación se informan aparte y no entran en los rankings (CA-INTEL-1).
+
+En R1/R2 se evalúan `learning_resource` (catálogo configurable de capacitación vinculado a skills) y snapshots periódicos para ver tendencias.

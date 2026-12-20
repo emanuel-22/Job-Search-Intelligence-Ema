@@ -8,7 +8,7 @@ const roadmap: { iteration: number; label: string; status: Status }[] = [
   { iteration: 4, label: "Matching determinista y explicable", status: "done" },
   { iteration: 5, label: "Dashboard de oportunidades", status: "done" },
   { iteration: 6, label: "Seguimiento de postulaciones", status: "done" },
-  { iteration: 7, label: "Career Intelligence básico", status: "pending" },
+  { iteration: 7, label: "Career Intelligence básico", status: "done" },
 ];
 
 const STATUS_LABEL: Record<Status, string> = {

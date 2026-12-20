@@ -24,3 +24,4 @@ Formato: MADR simplificado (Contexto · Decisión · Alternativas · Consecuenci
 | [0018](0018-matching-config-files-and-current-evaluation.md) | Matching con configuración en archivos versionados y una evaluación vigente por vacante | Aceptada |
 | [0019](0019-dashboard-read-module.md) | Módulo de lectura `dashboard` para el listado de oportunidades | Aceptada |
 | [0020](0020-application-tracker-state-machine-and-exports.md) | Application Tracker con máquina de estados e historial; exportaciones en el módulo de lectura | Aceptada |
+| [0021](0021-career-intelligence-read-aggregates.md) | Career Intelligence como agregados de lectura sobre las vacantes analizadas | Aceptada |

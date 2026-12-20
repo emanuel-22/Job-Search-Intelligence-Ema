@@ -19,6 +19,7 @@ from app.modules.dashboard.router import router as dashboard_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.discovery.router import search_router, sources_router
 from app.modules.discovery.search import SearchService
+from app.modules.intelligence.router import router as intelligence_router
 from app.modules.matching.router import router as matching_router
 from app.modules.profile.router import router as profile_router
 from app.modules.tracker.router import router as tracker_router
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(tracker_router)
     app.include_router(dashboard_router)
     app.include_router(reports_router)
+    app.include_router(intelligence_router)
     register_hooks()
 
     get_logger(__name__).info(
