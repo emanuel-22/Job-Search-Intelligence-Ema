@@ -1,43 +1,43 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { matchingApi } from "@/lib/api/matching";
 import {
-  type PostingDetail,
-  type PostingList,
-  type PostingSummary,
-  type PostingView,
-  postingsApi,
-} from "@/lib/api/postings";
-import { type Score, matchingApi } from "@/lib/api/matching";
+  type DashboardSummary,
+  type Opportunity,
+  type OpportunityList,
+  opportunitiesApi,
+} from "@/lib/api/opportunities";
+import type { PostingView } from "@/lib/api/postings";
 
 import { AssistedPanel } from "./assisted-panel";
-import { EvaluationPanel, ScoreBadge } from "./evaluation-panel";
+import { ScoreBadge } from "./evaluation-panel";
+import { FiltersBar } from "./filters-bar";
 import { ImportForm } from "./import-form";
-import { SearchPanel } from "./search-panel";
 import {
-  CHANGE_LABELS,
   CONFIDENCE_LABELS,
   DISCARD_LABELS,
   VIEW_LABELS,
   WORK_MODE_LABELS,
   formatDate,
+  formatDateTime,
   formatSalary,
   matchingErrorMessage,
 } from "./labels";
+import { PostingDetailPanel } from "./posting-detail";
+import { SearchPanel } from "./search-panel";
+import { SummaryCard } from "./summary-card";
+import {
+  DEFAULT_STATE,
+  type ListState,
+  PAGE_SIZE,
+  parseListState,
+  serializeListState,
+} from "./url-state";
 
 const VIEWS: PostingView[] = ["active", "unverified", "discarded"];
-
-type SortOrder = "recent" | "fit";
-
-/** Best estimated compatibility first; excluded or unscored postings last. */
-export function sortByFit(items: PostingSummary[], scores: Record<string, Score>) {
-  const value = (id: string) => {
-    const s = scores[id];
-    return !s || s.status === "excluded" || s.score === null ? -1 : s.score;
-  };
-  return [...items].sort((a, b) => value(b.id) - value(a.id));
-}
 
 const VIEW_HELP: Record<PostingView, string> = {
   active: "Vacantes abiertas con fecha de publicación confirmada por la fuente.",
@@ -46,46 +46,85 @@ const VIEW_HELP: Record<PostingView, string> = {
   discarded: "Descartadas por una regla o por vos. Todo descarte se puede revertir.",
 };
 
+/**
+ * The opportunities dashboard. The URL is the single source of truth for the tab, filters,
+ * order and page (see url-state.ts); this component reads it and writes it back.
+ */
 export function PostingsView() {
-  const [view, setView] = useState<PostingView>("active");
-  const [query, setQuery] = useState("");
-  const [appliedQuery, setAppliedQuery] = useState("");
-  const [list, setList] = useState<PostingList | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlKey = searchParams.toString();
+  const state = useMemo(() => parseListState(new URLSearchParams(urlKey)), [urlKey]);
+
+  const [list, setList] = useState<OpportunityList | null>(null);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [scores, setScores] = useState<Record<string, Score>>({});
-  const [sort, setSort] = useState<SortOrder>("recent");
   const [matchingNote, setMatchingNote] = useState<string | null>(null);
+
+  const navigate = useCallback(
+    (next: ListState) => {
+      const query = serializeListState(next);
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      setOpenId(null);
+    },
+    [router, pathname],
+  );
+
+  /** A filter change always goes back to the first page. */
+  const update = (patch: Partial<ListState>) => navigate({ ...state, page: 1, ...patch });
 
   const load = useCallback(async () => {
     try {
-      const fetched = await postingsApi.list(view, appliedQuery || undefined);
+      const fetched = await opportunitiesApi.list({
+        view: state.view,
+        sort: state.sort,
+        limit: PAGE_SIZE,
+        offset: (state.page - 1) * PAGE_SIZE,
+        q: state.q || undefined,
+        work_mode: state.work_mode,
+        priority: state.priority,
+        min_score: state.min_score ?? undefined,
+        source: state.source || undefined,
+        run: state.run || undefined,
+      });
       setList(fetched);
       setError(null);
-      const found = await matchingApi.scores(fetched.items.map((p) => p.id));
-      setScores(Object.fromEntries(found.map((s) => [s.posting_id, s])));
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [view, appliedQuery]);
+  }, [state]);
 
-  /** Evaluate what is pending (cheap and deterministic), then reload the list. */
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await opportunitiesApi.summary());
+    } catch {
+      setSummary(null); // the list still works without the summary
+    }
+  }, []);
+
+  /** Evaluate what is pending (cheap and deterministic), then reload list and summary. */
   const refresh = useCallback(async () => {
     try {
-      const summary = await matchingApi.evaluate();
+      const result = await matchingApi.evaluate();
       setMatchingNote(
-        summary.evaluated > 0
-          ? `Se evaluaron ${summary.evaluated} vacante(s) contra tu perfil v${summary.profile_version}.`
+        result.evaluated > 0
+          ? `Se evaluaron ${result.evaluated} vacante(s) contra tu perfil v${result.profile_version}.`
           : null,
       );
     } catch (e) {
       setMatchingNote(matchingErrorMessage(e));
     }
-    await load();
-  }, [load]);
+    await Promise.all([load(), loadSummary()]);
+  }, [load, loadSummary]);
+
+  const reloadAfterChange = useCallback(async () => {
+    await Promise.all([load(), loadSummary()]);
+  }, [load, loadSummary]);
 
   useEffect(() => {
-    // Fetch on mount and whenever the tab or the search changes.
+    // Fetch whenever the URL state changes.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -97,12 +136,11 @@ export function PostingsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items = list ? (sort === "fit" ? sortByFit(list.items, scores) : list.items) : [];
-
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAppliedQuery(query.trim());
-  }
+  const runLabel = state.run
+    ? summary?.last_run?.id === state.run
+      ? `Traídas por la búsqueda del ${formatDateTime(summary.last_run.finished_at ?? summary.last_run.created_at)}`
+      : "Traídas por una búsqueda"
+    : null;
 
   return (
     <>
@@ -110,63 +148,36 @@ export function PostingsView() {
         <h1 className="text-3xl font-semibold tracking-tight">Vacantes</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
           Buscá en las fuentes configuradas o importá vacantes a mano. Todo pasa por la misma
-          normalización y detección de duplicados.
+          normalización, detección de duplicados y evaluación contra tu perfil.
         </p>
       </header>
+
+      <SummaryCard
+        summary={summary}
+        onPriority={(priority) => update({ priority: [priority], view: "active", run: "" })}
+        onRun={(run) => navigate({ ...DEFAULT_STATE, run })}
+      />
 
       <SearchPanel onFinished={refresh} />
 
       <ImportForm onImported={refresh} />
 
-      <AssistedPanel onImported={load} />
+      <AssistedPanel onImported={reloadAfterChange} />
 
       <section aria-labelledby="list-title" className="flex flex-col gap-4">
-        <h2 id="list-title" className="sr-only">
+        <h2 id="list-title" className="text-xl font-semibold">
           Listado de vacantes
         </h2>
+
+        <FiltersBar
+          state={state}
+          runLabel={runLabel}
+          onChange={update}
+          onClear={() => navigate({ ...DEFAULT_STATE, view: state.view, sort: state.sort })}
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Vistas" className="flex flex-wrap gap-2">
-            {VIEWS.map((v) => (
-              <button
-                key={v}
-                role="tab"
-                type="button"
-                aria-selected={view === v}
-                onClick={() => {
-                  setView(v);
-                  setOpenId(null);
-                }}
-                className={
-                  view === v
-                    ? "rounded-full bg-indigo-600 px-3 py-1 text-sm font-medium text-white"
-                    : "rounded-full bg-zinc-100 px-3 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
-                }
-              >
-                {VIEW_LABELS[v]} ({list?.counts[v] ?? 0})
-              </button>
-            ))}
-          </div>
-          <form onSubmit={search} role="search" className="flex gap-2">
-            <label className="sr-only" htmlFor="posting-search">
-              Buscar por puesto o empresa
-            </label>
-            <input
-              id="posting-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Puesto o empresa"
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <button
-              type="submit"
-              className="rounded-md border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700"
-            >
-              Buscar
-            </button>
-          </form>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{VIEW_HELP[view]}</p>
+          <Tabs current={state.view} counts={list?.counts} onSelect={(view) => update({ view })} />
           <div role="group" aria-label="Orden" className="flex gap-1 text-sm">
             {(
               [
@@ -177,10 +188,10 @@ export function PostingsView() {
               <button
                 key={value}
                 type="button"
-                aria-pressed={sort === value}
-                onClick={() => setSort(value)}
+                aria-pressed={state.sort === value}
+                onClick={() => update({ sort: value })}
                 className={
-                  sort === value
+                  state.sort === value
                     ? "rounded-md bg-zinc-800 px-2 py-1 text-white dark:bg-zinc-200 dark:text-zinc-900"
                     : "rounded-md border border-zinc-300 px-2 py-1 dark:border-zinc-700"
                 }
@@ -190,46 +201,165 @@ export function PostingsView() {
             ))}
           </div>
         </div>
-        {matchingNote && (
-          <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
-            {matchingNote}
-          </p>
-        )}
 
-        {error && (
-          <p role="alert" className="text-red-700 dark:text-red-400">
-            No se pudo cargar el listado: {error}
-          </p>
-        )}
-        {list && list.items.length === 0 && (
-          <p className="italic text-zinc-500">No hay vacantes en esta vista.</p>
-        )}
-        <ul className="flex flex-col gap-2">
-          {items.map((posting) => (
-            <PostingRow
-              key={posting.id}
-              posting={posting}
-              score={scores[posting.id]}
-              open={openId === posting.id}
-              onToggle={() => setOpenId(openId === posting.id ? null : posting.id)}
-              onChanged={load}
+        <div
+          role="tabpanel"
+          id="postings-panel"
+          aria-labelledby={`tab-${state.view}`}
+          className="flex flex-col gap-3"
+        >
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{VIEW_HELP[state.view]}</p>
+          {matchingNote && (
+            <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+              {matchingNote}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-red-700 dark:text-red-400">
+              No se pudo cargar el listado: {error}
+            </p>
+          )}
+          {list && list.items.length === 0 && (
+            <p className="italic text-zinc-500">No hay vacantes que cumplan estos filtros.</p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {list?.items.map((item) => (
+              <PostingRow
+                key={item.posting.id}
+                item={item}
+                open={openId === item.posting.id}
+                onToggle={() => setOpenId(openId === item.posting.id ? null : item.posting.id)}
+                onChanged={reloadAfterChange}
+              />
+            ))}
+          </ul>
+          {list && (
+            <Pagination
+              page={state.page}
+              total={list.total}
+              onPage={(page) => navigate({ ...state, page })}
             />
-          ))}
-        </ul>
+          )}
+        </div>
       </section>
     </>
   );
 }
 
+/**
+ * WAI-ARIA tabs: one tab stop for the whole tablist; arrows, Home and End move between
+ * tabs (roving tabindex) and select them.
+ */
+function Tabs({
+  current,
+  counts,
+  onSelect,
+}: {
+  current: PostingView;
+  counts: Record<PostingView, number> | undefined;
+  onSelect: (view: PostingView) => void;
+}) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const index = VIEWS.indexOf(current);
+    const next =
+      event.key === "ArrowRight"
+        ? VIEWS[(index + 1) % VIEWS.length]
+        : event.key === "ArrowLeft"
+          ? VIEWS[(index - 1 + VIEWS.length) % VIEWS.length]
+          : event.key === "Home"
+            ? VIEWS[0]
+            : event.key === "End"
+              ? VIEWS[VIEWS.length - 1]
+              : null;
+    if (!next) return;
+    event.preventDefault();
+    onSelect(next);
+    refs.current[next]?.focus();
+  }
+
+  return (
+    <div role="tablist" aria-label="Vistas" className="flex flex-wrap gap-2">
+      {VIEWS.map((v) => (
+        <button
+          key={v}
+          ref={(el) => {
+            refs.current[v] = el;
+          }}
+          id={`tab-${v}`}
+          role="tab"
+          type="button"
+          aria-selected={current === v}
+          aria-controls="postings-panel"
+          tabIndex={current === v ? 0 : -1}
+          onClick={() => onSelect(v)}
+          onKeyDown={onKeyDown}
+          className={
+            current === v
+              ? "rounded-full bg-indigo-600 px-3 py-1 text-sm font-medium text-white"
+              : "rounded-full bg-zinc-100 px-3 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+          }
+        >
+          {VIEW_LABELS[v]} ({counts?.[v] ?? 0})
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Pagination({
+  page,
+  total,
+  onPage,
+}: {
+  page: number;
+  total: number;
+  onPage: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (total === 0) return null;
+  const from = (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(page * PAGE_SIZE, total);
+  return (
+    <nav aria-label="Paginación" className="flex items-center justify-between gap-3 text-sm">
+      <p aria-live="polite">
+        Mostrando {from}–{to} de {total}
+      </p>
+      {pages > 1 && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => onPage(page - 1)}
+            className="rounded-md border border-zinc-300 px-2 py-1 disabled:opacity-40 dark:border-zinc-700"
+          >
+            Anterior
+          </button>
+          <span>
+            Página {page} de {pages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+            className="rounded-md border border-zinc-300 px-2 py-1 disabled:opacity-40 dark:border-zinc-700"
+          >
+            Siguiente
+          </button>
+        </div>
+      )}
+    </nav>
+  );
+}
+
 function PostingRow({
-  posting,
-  score,
+  item: { posting, evaluation },
   open,
   onToggle,
   onChanged,
 }: {
-  posting: PostingSummary;
-  score: Score | undefined;
+  item: Opportunity;
   open: boolean;
   onToggle: () => void;
   onChanged: () => Promise<void>;
@@ -250,7 +380,7 @@ function PostingRow({
         className="flex w-full flex-col gap-1 px-4 py-3 text-left"
       >
         <span className="flex flex-wrap items-center gap-2 font-medium">
-          <ScoreBadge score={score} />
+          <ScoreBadge score={evaluation ?? undefined} />
           {posting.title}
           {posting.company && (
             <span className="font-normal text-zinc-600 dark:text-zinc-400">
@@ -275,124 +405,5 @@ function PostingRow({
       </button>
       {open && <PostingDetailPanel id={posting.id} onChanged={onChanged} />}
     </li>
-  );
-}
-
-function PostingDetailPanel({ id, onChanged }: { id: string; onChanged: () => Promise<void> }) {
-  const [detail, setDetail] = useState<PostingDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    postingsApi
-      .get(id)
-      .then((d) => !cancelled && setDetail(d))
-      .catch((e: Error) => !cancelled && setError(e.message));
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  async function act(action: () => Promise<PostingDetail>) {
-    try {
-      setDetail(await action());
-      await onChanged();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  if (error)
-    return (
-      <p role="alert" className="px-4 pb-3 text-sm text-red-700">
-        {error}
-      </p>
-    );
-  if (!detail) return <p className="px-4 pb-3 text-sm">Cargando…</p>;
-
-  const discarded = detail.status !== "open";
-  const link = detail.apply_url ?? detail.canonical_url;
-
-  return (
-    <div className="flex flex-col gap-3 border-t border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
-      <EvaluationPanel postingId={id} />
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
-        {link && (
-          <>
-            <dt className="font-medium">Enlace</dt>
-            <dd>
-              <a
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="break-all text-indigo-700 underline dark:text-indigo-400"
-              >
-                {link}
-              </a>
-            </dd>
-          </>
-        )}
-        {detail.apply_email && (
-          <>
-            <dt className="font-medium">Postulación por email</dt>
-            <dd>{detail.apply_email}</dd>
-          </>
-        )}
-        {detail.seniority && (
-          <>
-            <dt className="font-medium">Seniority detectado</dt>
-            <dd>{detail.seniority}</dd>
-          </>
-        )}
-        <dt className="font-medium">Vista por última vez</dt>
-        <dd>{formatDate(detail.last_seen_at)}</dd>
-      </dl>
-
-      <div>
-        <h3 className="font-medium">Apariciones ({detail.sightings.length})</h3>
-        <ul className="list-disc pl-5">
-          {detail.sightings.map((s) => (
-            <li key={s.id}>
-              {formatDate(s.seen_at)} · {s.source_label} · {CHANGE_LABELS[s.change]}
-              {s.matched_by && ` (coincidencia por ${s.matched_by})`}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {detail.discards
-        .filter((d) => !d.reverted_at)
-        .map((d) => (
-          <p key={d.id} className="text-amber-800 dark:text-amber-300">
-            Motivo del descarte: {DISCARD_LABELS[d.reason] ?? d.reason}
-            {d.detail && ` — ${d.detail}`}
-          </p>
-        ))}
-
-      <details>
-        <summary className="cursor-pointer font-medium">Descripción</summary>
-        <p className="mt-2 max-h-96 overflow-y-auto whitespace-pre-wrap">{detail.description}</p>
-      </details>
-
-      <div>
-        {discarded ? (
-          <button
-            type="button"
-            onClick={() => void act(() => postingsApi.restore(id))}
-            className="rounded-md border border-zinc-300 px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Restaurar
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void act(() => postingsApi.discard(id))}
-            className="rounded-md border border-zinc-300 px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Descartar
-          </button>
-        )}
-      </div>
-    </div>
   );
 }

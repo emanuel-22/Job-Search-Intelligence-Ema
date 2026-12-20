@@ -14,6 +14,7 @@ from app.core.errors import ConflictError, DomainError, DomainValidationError, N
 from app.db import get_sessionmaker
 from app.health import router as health_router
 from app.logging_config import configure_logging, get_logger
+from app.modules.dashboard.router import router as dashboard_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.discovery.router import search_router, sources_router
 from app.modules.discovery.search import SearchService
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(search_router)
     app.include_router(sources_router)
     app.include_router(matching_router)
+    app.include_router(dashboard_router)
     register_hooks()
 
     get_logger(__name__).info(

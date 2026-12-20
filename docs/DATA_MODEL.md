@@ -156,6 +156,13 @@ Desvíos respecto del diseño inicial:
 - No se crearon `job_requirement`, `job_skill` ni el catálogo `skill` / `skill_alias`: los requisitos se guardan con su veredicto y las skills en el YAML.
 - No se creó `ai_call`: no hay proveedores por API todavía. El proveedor asistido no hace llamadas.
 
+## Dashboard (Iteración 5)
+
+No tiene tablas propias. El listado `GET /api/v1/opportunities` es una consulta de lectura sobre tablas existentes (ADR-0019):
+- base: `job_postings` con `LEFT JOIN evaluations`;
+- filtro por fuente: existe un `job_sightings` de esa fuente (cualquier fuente que haya visto la vacante);
+- filtro "traídas por una búsqueda": existe un `job_sightings` de esa `search_run_id` con `change` `new` o `reposted`.
+
 ## Application Tracker
 
 | Tabla | Campos principales |

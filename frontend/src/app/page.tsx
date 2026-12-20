@@ -6,7 +6,7 @@ const roadmap: { iteration: number; label: string; status: Status }[] = [
   { iteration: 2, label: "Ingesta manual, normalización y deduplicación", status: "done" },
   { iteration: 3, label: "Búsqueda incremental bajo demanda", status: "done" },
   { iteration: 4, label: "Matching determinista y explicable", status: "done" },
-  { iteration: 5, label: "Dashboard de oportunidades", status: "pending" },
+  { iteration: 5, label: "Dashboard de oportunidades", status: "done" },
   { iteration: 6, label: "Seguimiento de postulaciones", status: "pending" },
   { iteration: 7, label: "Career Intelligence básico", status: "pending" },
 ];

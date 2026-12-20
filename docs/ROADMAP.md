@@ -12,7 +12,7 @@
 | 2 | Puerto `SourceAdapter`; importación manual (texto/URL/archivo); normalización; equivalencia de URLs; deduplicación; fechas v2; detección de no-vacante; motivos de descarte; lista básica | Discovery | Ports & adapters, idempotencia, UTC | ✅ |
 | 3 | Búsqueda bajo demanda: cursores por fuente, lock, segundo plano, progreso, heartbeat; adaptadores **GetOnBoard, Greenhouse, Lever, Ashby, Himalayas, Remotive**; lista de seguimiento desde career-ops y Startups Argentina; detección de cierre; botón con progreso | Discovery | Concurrencia, integración de APIs, resiliencia | ✅ (Startups Argentina con detección de ATS → R1) |
 | 4 | Matching determinista: filtros excluyentes, extracción por reglas, diccionario de skills, scorer configurable (alineación y red flags), CV recomendado; detalle con desglose; proveedor asistido copiar/pegar (ADR-0017) | Matching | Diseño de algoritmos explicables | ✅ (skill de Claude Code para el proveedor asistido → R1) |
-| 5 | Dashboard: filtros, buscador, pestañas "Fecha no verificada" y "Descartadas", historial de búsquedas | Discovery + Matching | Next.js App Router, accesibilidad | ⏳ |
+| 5 | Dashboard: filtros, buscador, pestañas "Fecha no verificada" y "Descartadas", historial de búsquedas | Dashboard (lectura, ADR-0019) | Next.js App Router, accesibilidad | ✅ (estado de candidatura en el detalle → Iteración 6) |
 | 6 | Application Tracker: estados + historial, CSV, reporte HTML de una búsqueda | Tracker | Máquinas de estado, exportaciones | ⏳ |
 | 7 | Career Intelligence básico: skills más pedidas, brechas recurrentes, roles más compatibles, modalidades → **MVP completo** | Intelligence | SQL analítico, visualización | ⏳ |
 

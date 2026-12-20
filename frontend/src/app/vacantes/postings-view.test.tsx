@@ -1,13 +1,45 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Evaluation, EvaluateSummary, Score } from "@/lib/api/matching";
-import type { PostingList, PostingSummary } from "@/lib/api/postings";
+import type { DashboardSummary, Opportunity, OpportunityList } from "@/lib/api/opportunities";
+import type { PostingSummary } from "@/lib/api/postings";
 
 import { PostingsView } from "./postings-view";
 
 // The search panel has its own tests (search-panel.test.tsx) and its own requests.
 vi.mock("./search-panel", () => ({ SearchPanel: () => null }));
+
+/**
+ * A tiny stand-in for the Next.js router: the query string lives in a store, and
+ * `router.replace` updates it, so the view re-renders as it would in the browser.
+ */
+const nav = vi.hoisted(() => {
+  let search = "";
+  const listeners = new Set<() => void>();
+  return {
+    get: () => search,
+    set(next: string) {
+      search = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+
+vi.mock("next/navigation", async () => {
+  const React = await import("react");
+  return {
+    usePathname: () => "/vacantes",
+    useSearchParams: () => new URLSearchParams(React.useSyncExternalStore(nav.subscribe, nav.get)),
+    useRouter: () => ({
+      replace: (href: string) => nav.set(href.split("?")[1] ?? ""),
+    }),
+  };
+});
 
 // Fictitious data only.
 const summary: PostingSummary = {
@@ -31,32 +63,6 @@ const summary: PostingSummary = {
   discard_reason: null,
 };
 
-function list(items: PostingSummary[]): PostingList {
-  return {
-    items,
-    total: items.length,
-    counts: { active: items.length, unverified: 2, discarded: 0 },
-  };
-}
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-const evaluated: EvaluateSummary = {
-  candidates: 1,
-  evaluated: 1,
-  current: 0,
-  excluded: 0,
-  discarded: 0,
-  restored: 0,
-  kept_by_user: 0,
-  profile_version: 3,
-};
-
 function score(id: string, value: number | null, priority: Score["priority"]): Score {
   return {
     posting_id: id,
@@ -70,9 +76,50 @@ function score(id: string, value: number | null, priority: Score["priority"]): S
   };
 }
 
+function page(items: Opportunity[], total = items.length): OpportunityList {
+  return {
+    items,
+    total,
+    counts: { active: total, unverified: 2, discarded: 0 },
+    limit: 25,
+    offset: 0,
+  };
+}
+
+const dashboardSummary: DashboardSummary = {
+  last_run: {
+    id: "33333333-3333-4333-8333-333333333333",
+    status: "succeeded",
+    created_at: "2026-12-20T10:00:00Z",
+    finished_at: "2026-12-20T10:01:00Z",
+    new_postings: 4,
+    open_by_priority: { high: 1, medium: 2 },
+  },
+  open_by_priority: { high: 3, medium: 5, low: 2, unscored: 1 },
+  open_total: 11,
+};
+
+const evaluated: EvaluateSummary = {
+  candidates: 1,
+  evaluated: 1,
+  current: 0,
+  excluded: 0,
+  discarded: 0,
+  restored: 0,
+  kept_by_user: 0,
+  profile_version: 3,
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
 type Handler = (url: string, init?: RequestInit) => Response;
 
-/** A fetch stub that answers by URL; unknown requests fail the test loudly. */
+/** A fetch stub that answers by URL prefix; unknown requests fail the test loudly. */
 function routes(handlers: Record<string, Handler | unknown>) {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const key = Object.keys(handlers)
@@ -84,21 +131,34 @@ function routes(handlers: Record<string, Handler | unknown>) {
   });
 }
 
-const matchingRoutes = (scores: Score[] = []) => ({
+const baseRoutes = (list: OpportunityList) => ({
+  "/api/v1/opportunities/summary": dashboardSummary,
+  "/api/v1/opportunities": list,
   "/api/v1/matching/evaluate": evaluated,
-  "/api/v1/matching/scores": scores,
+  "/api/v1/sources": [],
 });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+/** The opportunity list requests made so far, as parsed query strings. */
+function listRequests(fetchMock: ReturnType<typeof routes>) {
+  return fetchMock.mock.calls
+    .map(([url]) => url as string)
+    .filter((url) => url.startsWith("/api/v1/opportunities?"))
+    .map((url) => new URLSearchParams(url.split("?")[1]));
+}
+
+beforeEach(() => nav.set(""));
+afterEach(() => vi.unstubAllGlobals());
 
 describe("PostingsView", () => {
-  it("lists postings with tab counts, salary and date confidence", async () => {
-    vi.stubGlobal("fetch", routes({ "/api/v1/postings": list([summary]), ...matchingRoutes() }));
+  it("lists opportunities with score, tab counts, salary and date confidence", async () => {
+    const fetchMock = routes(
+      baseRoutes(page([{ posting: summary, evaluation: score(summary.id, 81.6, "high") }])),
+    );
+    vi.stubGlobal("fetch", fetchMock);
     render(<PostingsView />);
 
     expect(await screen.findByText("Analista Funcional")).toBeInTheDocument();
+    expect(screen.getByText("82/100")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Vacantes (1)" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -106,17 +166,102 @@ describe("PostingsView", () => {
     expect(screen.getByRole("tab", { name: "Fecha no verificada (2)" })).toBeInTheDocument();
     expect(screen.getByText(/USD 2\.000 – 2\.500 \/ mes/)).toBeInTheDocument();
     expect(screen.getByText(/Fecha confirmada/)).toBeInTheDocument();
+    expect(listRequests(fetchMock)[0].toString()).toBe("view=active&sort=recent&limit=25&offset=0");
   });
 
-  it("requests the selected tab", async () => {
-    const fetchMock = routes({ "/api/v1/postings": list([]), ...matchingRoutes() });
+  it("moves between tabs with the keyboard and keeps the tab in the URL", async () => {
+    const fetchMock = routes(baseRoutes(page([])));
     vi.stubGlobal("fetch", fetchMock);
     render(<PostingsView />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /Fecha no verificada/ }));
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/v1/postings?view=unverified", expect.anything()),
+    const active = await screen.findByRole("tab", { name: /^Vacantes/ });
+    expect(active).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tab", { name: /Fecha no verificada/ })).toHaveAttribute(
+      "tabindex",
+      "-1",
     );
+
+    fireEvent.keyDown(active, { key: "ArrowRight" });
+    expect(nav.get()).toBe("view=unverified");
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /Fecha no verificada/ })).toHaveFocus(),
+    );
+    await waitFor(() => expect(listRequests(fetchMock).at(-1)?.get("view")).toBe("unverified"));
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Fecha no verificada/ }), { key: "End" });
+    expect(nav.get()).toBe("view=discarded");
+  });
+
+  it("applies filters to the request and the URL, and clears them", async () => {
+    const fetchMock = routes(baseRoutes(page([])));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PostingsView />);
+
+    const filters = within(await screen.findByRole("region", { name: "Filtros" }));
+    fireEvent.click(filters.getByRole("checkbox", { name: "Híbrido" }));
+    fireEvent.click(filters.getByRole("checkbox", { name: "Alta" }));
+    fireEvent.change(filters.getByLabelText("Compatibilidad mínima"), { target: { value: "70" } });
+    fireEvent.change(filters.getByLabelText("Buscar por puesto o empresa"), {
+      target: { value: " analista " },
+    });
+    fireEvent.click(filters.getByRole("button", { name: "Buscar" }));
+
+    expect(nav.get()).toBe("q=analista&work_mode=hybrid&priority=high&min_score=70");
+    await waitFor(() => {
+      const last = listRequests(fetchMock).at(-1)!;
+      expect(last.getAll("work_mode")).toEqual(["hybrid"]);
+      expect(last.getAll("priority")).toEqual(["high"]);
+      expect(last.get("min_score")).toBe("70");
+      expect(last.get("q")).toBe("analista");
+    });
+
+    fireEvent.click(filters.getByRole("button", { name: "Limpiar filtros (4)" }));
+    expect(nav.get()).toBe("");
+  });
+
+  it("restores the state from the URL on load", async () => {
+    nav.set("priority=high&sort=fit&page=2");
+    const fetchMock = routes(baseRoutes(page([], 60)));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PostingsView />);
+
+    expect(await screen.findByText("Página 2 de 3")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Alta" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Mayor compatibilidad" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const first = listRequests(fetchMock)[0];
+    expect(first.get("sort")).toBe("fit");
+    expect(first.get("offset")).toBe("25");
+  });
+
+  it("pages through the results", async () => {
+    const fetchMock = routes(baseRoutes(page([{ posting: summary, evaluation: null }], 60)));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PostingsView />);
+
+    expect(await screen.findByText("Mostrando 1–25 de 60")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(nav.get()).toBe("page=2");
+    await waitFor(() => expect(listRequests(fetchMock).at(-1)?.get("offset")).toBe("25"));
+  });
+
+  it("summarizes the last search and filters by it", async () => {
+    const fetchMock = routes(baseRoutes(page([])));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PostingsView />);
+
+    expect(await screen.findByText("Vacantes abiertas: 11")).toBeInTheDocument();
+    expect(screen.getByText(/siguen abiertas 3, 1 con prioridad alta/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver las vacantes de esa búsqueda" }));
+    expect(nav.get()).toBe(`run=${dashboardSummary.last_run!.id}`);
+    expect(await screen.findByText(/Traídas por la búsqueda del/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Alta: 3/ }));
+    expect(nav.get()).toBe("priority=high");
   });
 
   it("imports pasted text, omitting empty optional fields, and reports the outcome", async () => {
@@ -132,8 +277,7 @@ describe("PostingsView", () => {
           },
           201,
         ),
-      "/api/v1/postings": list([summary]),
-      ...matchingRoutes(),
+      ...baseRoutes(page([{ posting: summary, evaluation: null }])),
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<PostingsView />);
@@ -150,35 +294,14 @@ describe("PostingsView", () => {
   });
 
   it("asks for content before importing", async () => {
-    vi.stubGlobal("fetch", routes({ "/api/v1/postings": list([]), ...matchingRoutes() }));
+    vi.stubGlobal("fetch", routes(baseRoutes(page([]))));
     render(<PostingsView />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Importar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Pegá el texto/);
   });
 
-  it("shows score badges and sorts by estimated compatibility", async () => {
-    const other = { ...summary, id: "22222222-2222-4222-8222-222222222222", title: "Tester" };
-    vi.stubGlobal(
-      "fetch",
-      routes({
-        "/api/v1/postings": list([summary, other]),
-        ...matchingRoutes([score(summary.id, 48, "low"), score(other.id, 81.6, "high")]),
-      }),
-    );
-    render(<PostingsView />);
-
-    expect(await screen.findByText("82/100")).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(/Se evaluaron 1 vacante/);
-    const titles = () =>
-      screen.getAllByRole("button", { expanded: false }).map((b) => b.textContent ?? "");
-    expect(titles()[0]).toMatch(/Analista Funcional/);
-
-    fireEvent.click(screen.getByRole("button", { name: "Mayor compatibilidad" }));
-    expect(titles()[0]).toMatch(/Tester/);
-  });
-
-  it("explains the evaluation in the detail panel", async () => {
+  it("shows every minimum field and the score breakdown in the detail", async () => {
     const evaluation: Evaluation = {
       ...score(summary.id, 72.5, "medium"),
       base_score: 64.5,
@@ -219,41 +342,57 @@ describe("PostingsView", () => {
         [`/api/v1/postings/${summary.id}`]: {
           ...summary,
           description: "Texto",
-          employment_type: null,
-          apply_channel: "external_url",
-          apply_url: null,
-          apply_email: null,
+          employment_type: "Tiempo completo",
+          apply_channel: "email",
+          apply_url: "https://ficticia.example/postular",
+          apply_email: "rrhh@ficticia.example",
           source_updated_at: null,
           last_seen_at: "2026-12-19T12:00:00Z",
           closed_at: null,
           date_source: "api_field",
           link_status: "ok",
-          sightings: [],
+          sightings: [
+            {
+              id: "s1",
+              source_key: "gh-ficticia",
+              source_label: "Greenhouse · Ficticia",
+              source_url: null,
+              seen_at: "2026-12-19T12:00:00Z",
+              change: "new",
+              matched_by: null,
+            },
+          ],
           discards: [],
         },
-        "/api/v1/postings": list([summary]),
         [`/api/v1/matching/postings/${summary.id}`]: evaluation,
-        ...matchingRoutes([score(summary.id, 72.5, "medium")]),
+        ...baseRoutes(page([{ posting: summary, evaluation: score(summary.id, 72.5, "medium") }])),
       }),
     );
     render(<PostingsView />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Analista Funcional/ }));
-    expect(await screen.findByText("72.5/100")).toBeInTheDocument();
-    expect(screen.getByText(/\+5 · Rol objetivo/)).toBeInTheDocument();
+    expect(await screen.findByText(/\+5 · Rol objetivo/)).toBeInTheDocument();
     expect(screen.getByText("Analista (2021–actual)")).toBeInTheDocument();
     expect(screen.getByText(/CV sugerido:/).parentElement).toHaveTextContent("CV Analista");
     expect(screen.getByText(/no una probabilidad de contratación/)).toBeInTheDocument();
+
+    const field = (label: string) => screen.getByText(label, { selector: "dt" }).nextSibling;
+    expect(field("Empresa")).toHaveTextContent("Empresa Ficticia");
+    expect(field("Fuente")).toHaveTextContent("Greenhouse · Ficticia");
+    expect(field("Canal de postulación")).toHaveTextContent("Correo electrónico");
+    expect(field("Correo publicado")).toHaveTextContent("rrhh@ficticia.example");
+    expect(field("Enlace de postulación")).toHaveTextContent("https://ficticia.example/postular");
+    expect(field("Enlace original")).toHaveTextContent(summary.canonical_url!);
+    expect(field("Fecha de publicación")).toHaveTextContent(/informada por la fuente/);
   });
 
   it("explains in Spanish that a profile is needed to evaluate", async () => {
     vi.stubGlobal(
       "fetch",
       routes({
-        "/api/v1/postings": list([]),
+        ...baseRoutes(page([])),
         "/api/v1/matching/evaluate": () =>
           json({ detail: "a profile is required to evaluate postings" }, 409),
-        "/api/v1/matching/scores": [],
       }),
     );
     render(<PostingsView />);

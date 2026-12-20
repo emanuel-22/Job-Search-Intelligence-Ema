@@ -1,6 +1,7 @@
 /** Spanish UI labels for discovery values (kept apart so components stay readable). */
 import type { DateConfidence, IngestResult, PostingView, WorkMode } from "@/lib/api/postings";
 import type { Confidence, Priority, Recommendation, Verdict } from "@/lib/api/matching";
+import type { PriorityFilter } from "@/lib/api/opportunities";
 import type { RunSource, RunSourceStatus, RunStatus } from "@/lib/api/search";
 
 export const VIEW_LABELS: Record<PostingView, string> = {
@@ -129,6 +130,21 @@ export const PRIORITY_STYLES: Record<Priority, string> = {
   medium: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   low: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   excluded: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
+};
+
+export const PRIORITY_FILTER_LABELS: Record<PriorityFilter, string> = {
+  high: "Alta",
+  medium: "Media",
+  low: "Baja",
+  excluded: "Excluida",
+  unscored: "Sin evaluar",
+};
+
+export const APPLY_CHANNEL_LABELS: Record<string, string> = {
+  external_url: "Enlace externo",
+  email: "Correo electrónico",
+  platform: "En la plataforma de la fuente",
+  unknown: "Sin informar",
 };
 
 export const RECOMMENDATION_LABELS: Record<Recommendation, string> = {

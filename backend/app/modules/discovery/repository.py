@@ -148,33 +148,48 @@ class DiscoveryRepository:
     def list_postings(
         self, view: PostingView, query: str | None, limit: int, offset: int
     ) -> tuple[list[JobPosting], int]:
-        stmt = _apply_view(select(JobPosting), view)
-        if query:
-            pattern = f"%{query}%"
-            stmt = stmt.where(
-                or_(JobPosting.title.ilike(pattern), JobPosting.company_name_raw.ilike(pattern))
-            )
+        stmt = apply_text_query(apply_view(select(JobPosting), view), query)
         total = self.session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-        newest_first = func.coalesce(
-            JobPosting.reposted_at, JobPosting.posted_at, JobPosting.first_discovered_at
-        ).desc()
-        items = self.session.scalars(stmt.order_by(newest_first).limit(limit).offset(offset))
+        items = self.session.scalars(stmt.order_by(newest_first()).limit(limit).offset(offset))
         return list(items), total
 
     def count_by_view(self) -> dict[PostingView, int]:
         return {
             view: self.session.scalar(
-                select(func.count()).select_from(_apply_view(select(JobPosting), view).subquery())
+                select(func.count()).select_from(apply_view(select(JobPosting), view).subquery())
             )
             or 0
-            for view in ("active", "unverified", "discarded")
+            for view in POSTING_VIEWS
         }
 
 
-def _apply_view(stmt: Select, view: PostingView) -> Select:
+# Query helpers shared with read-side modules (the dashboard, ADR-0019) so every listing
+# applies the same definition of each view, text search and "most recent" order.
+POSTING_VIEWS: tuple[PostingView, ...] = ("active", "unverified", "discarded")
+
+
+def apply_view(stmt: Select, view: PostingView) -> Select:
+    """Restrict a select over `JobPosting` to one tab of the postings list."""
     if view == "discarded":
         return stmt.where(JobPosting.status.in_(DISCARDED_STATUSES))
     stmt = stmt.where(JobPosting.status == "open")
     if view == "active":
         return stmt.where(JobPosting.date_confidence == "confirmed")
     return stmt.where(JobPosting.date_confidence != "confirmed")
+
+
+def apply_text_query(stmt: Select, query: str | None) -> Select:
+    """Case-insensitive match on the title or the company name as published."""
+    if not query:
+        return stmt
+    pattern = f"%{query}%"
+    return stmt.where(
+        or_(JobPosting.title.ilike(pattern), JobPosting.company_name_raw.ilike(pattern))
+    )
+
+
+def newest_first():
+    """Most recent publication first: reposted, then posted, then discovered."""
+    return func.coalesce(
+        JobPosting.reposted_at, JobPosting.posted_at, JobPosting.first_discovered_at
+    ).desc()

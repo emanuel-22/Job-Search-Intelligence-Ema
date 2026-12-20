@@ -215,13 +215,19 @@ export function SearchPanel({ onFinished }: { onFinished: () => void | Promise<v
               </li>
             ))}
           </ul>
+          <Link
+            href="/busquedas"
+            className="self-start text-sm text-indigo-700 underline dark:text-indigo-400"
+          >
+            Ver el historial completo
+          </Link>
         </div>
       )}
     </section>
   );
 }
 
-function RunProgress({ run }: { run: SearchRun }) {
+export function RunProgress({ run }: { run: SearchRun }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium" aria-live="polite">

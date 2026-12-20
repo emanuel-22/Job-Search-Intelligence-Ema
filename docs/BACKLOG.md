@@ -39,10 +39,10 @@
 - [x] US-4.5 Ajustes de scoring por **alineación con mi objetivo profesional** y **señales de alerta** (red flags) configurables. *También resta cuando el rol es aquello de lo que el objetivo se aleja ("más que desarrollo").*
 - [x] US-4.6 Proveedor asistido: exportar un paquete de evaluación para Claude/ChatGPT/Gemini e importar la respuesta validada. *Panel en /vacantes y `jsi matching export-pending` / `import`. Perfil redactado; citas y evidencias validadas (lo inventado pasa a "sin información"). El skill de Claude Code queda para R1.*
 
-### E5 — Dashboard (Iteración 5)
-- US-5.1 Tabla con filtros (puesto, empresa, modalidad, prioridad, compatibilidad) y buscador.
-- US-5.2 Detalle con todos los campos mínimos y desglose del score.
-- US-5.3 Pestañas "Fecha no verificada" y "Descartadas"; historial de búsquedas.
+### E5 — Dashboard (Iteración 5) — ✅
+- [x] US-5.1 Tabla con filtros (puesto, empresa, modalidad, prioridad, compatibilidad) y buscador. *Buscador por puesto o empresa; modalidad, prioridad (incluye "Sin evaluar"), compatibilidad mínima y fuente; orden por fecha o compatibilidad; paginación de 25. Filtra, ordena y pagina en la base (ADR-0019). El estado vive en la URL: sobrevive a recargas y se puede guardar como marcador.*
+- [x] US-5.2 Detalle con todos los campos mínimos y desglose del score. *Empresa, puesto, fecha con su confianza y origen, ubicación, modalidad, tipo de empleo, salario, fuentes, enlace original, canal y enlace de postulación, correo publicado. El estado de candidatura llega con el tracker (Iteración 6).*
+- [x] US-5.3 Pestañas "Fecha no verificada" y "Descartadas"; historial de búsquedas. *Pestañas WAI-ARIA navegables con flechas, Inicio y Fin. Página /busquedas con métricas por fuente y enlace a las vacantes que trajo cada búsqueda. Resumen arriba del listado: abiertas por prioridad y qué trajo la última búsqueda.*
 
 ### E6 — Application Tracker (Iteración 6)
 - US-6.1 Cambiar el estado de candidatura con historial y nota.

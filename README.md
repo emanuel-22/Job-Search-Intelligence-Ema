@@ -2,7 +2,7 @@
 
 Sistema personal para **descubrir, centralizar, evaluar, priorizar y gestionar oportunidades laborales**, con costo operativo cero y sin perder el control de las decisiones de postulación.
 
-> Estado: Iteraciones 0–4 ✅ · Próxima: Iteración 5 (dashboard) · Ver el [roadmap](docs/ROADMAP.md).
+> Estado: Iteraciones 0–5 ✅ · Ver el [roadmap](docs/ROADMAP.md).
 
 ## Qué hace (MVP)
 
@@ -108,6 +108,16 @@ docker compose exec backend jsi matching ranking --limit 20
 docker compose exec backend jsi matching export-pending data/private/paquete.txt --limit 5
 docker compose exec backend jsi matching import data/private/respuesta.json --tool claude
 ```
+
+### Usar el dashboard
+
+En **Vacantes**:
+- **Resumen**: vacantes abiertas por prioridad y qué trajo la última búsqueda. Cada número es un atajo al filtro correspondiente.
+- **Filtros**: puesto o empresa, modalidad, prioridad, compatibilidad mínima y fuente; orden por fecha o por compatibilidad; páginas de 25.
+- Los filtros quedan en la dirección de la página (por ejemplo `/vacantes?priority=high&sort=fit`): podés recargar o guardar la búsqueda como marcador.
+- **Pestañas**: con Tab llegás a la pestaña activa y con las flechas cambiás de pestaña.
+
+En **Búsquedas** está el historial completo, con los resultados por fuente y un enlace a las vacantes que trajo cada búsqueda.
 
 ### Problemas frecuentes
 
