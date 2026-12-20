@@ -21,3 +21,4 @@ Formato: MADR simplificado (Contexto · Decisión · Alternativas · Consecuenci
 | [0015](0015-dates-model-v2.md) | Modelo de fechas v2: publicación, actualización, republicación, descubrimiento y postulación | Aceptada (reemplaza ADR-0006) |
 | [0016](0016-firecrawl-optional-free-tier.md) | Firecrawl como adaptador opcional en su plan gratuito | Aceptada (modifica ADR-0014) |
 | [0017](0017-ai-subscriptions-and-free-tiers.md) | Aprovechar suscripciones de IA y niveles gratuitos sin costo adicional | Aceptada |
+| [0018](0018-matching-config-files-and-current-evaluation.md) | Matching con configuración en archivos versionados y una evaluación vigente por vacante | Aceptada |

@@ -73,6 +73,12 @@ export interface Skill {
   evidence: string[];
 }
 
+export interface SalaryAmount {
+  amount: string;
+  currency: string;
+  period: "monthly" | "yearly";
+}
+
 export interface Preferences {
   target_roles: string[];
   seniority: string[];
@@ -83,6 +89,8 @@ export interface Preferences {
   target_salary: string | null;
   salary_currency: string | null;
   salary_period: "monthly" | "yearly" | null;
+  /** Minimums in other currencies, compared without exchange rates. */
+  alternative_min_salaries: SalaryAmount[];
   excluded_companies: string[];
   excluded_keywords: string[];
   north_star: string | null;

@@ -16,14 +16,14 @@
 - [x] US-1.5 Registrar varios CV base con etiquetas de foco.
 - [x] US-1.6 Configuración: proveedor `rules` por defecto, parámetros de búsqueda (`FIRST_SEARCH_DAYS=7`, `SEARCH_OVERLAP_MINUTES=60`), configuración de Anthropic conservada como opcional.
 
-### E2 — Discovery: ingesta y calidad (Iteración 2) — en revisión
+### E2 — Discovery: ingesta y calidad (Iteración 2) — ✅
 - [x] US-2.1 Puerto `SourceAdapter` y adaptador de importación manual (texto, URL, archivo). *Texto pegado, página guardada (.html, con JSON-LD `JobPosting`) y archivo .json/.yaml con varias vacantes; la URL se guarda pero no se descarga (lectura de portales: R1).*
 - [x] US-2.2 Normalizar empresa, puesto, ubicación y modalidad.
 - [x] US-2.3 Detectar duplicados y enlaces equivalentes.
 - [x] US-2.4 Clasificar fechas (publicación, actualización, republicación) y su confianza.
 - [x] US-2.5 Detectar contenido que no es una vacante y registrar el motivo de descarte (reversible). *También detecta textos que indican búsqueda cerrada. El cierre por ausencia en 2 fotos (CA-QUAL-3) y la verificación de enlaces 404/410 se implementaron en la Iteración 3.*
 
-### E3 — Discovery: búsqueda bajo demanda (Iteración 3)
+### E3 — Discovery: búsqueda bajo demanda (Iteración 3) — ✅
 - [x] US-3.1 Botón "Buscar nuevas oportunidades" que busca desde la última ejecución exitosa de cada fuente. *También `jsi search run`.*
 - [x] US-3.2 Ver el progreso por fuente y el resultado de cada búsqueda. *Panel en /vacantes con sondeo cada 2 s e historial.*
 - [x] US-3.3 Búsqueda por período personalizado. *Máximo 90 días; no mueve cursores.*
@@ -31,13 +31,13 @@
 - [x] US-3.5 Detectar vacantes cerradas y enlaces inválidos. *Cierre por ausencia en 2 fotos exitosas; verificación de hasta 30 enlaces Greenhouse/Lever por búsqueda con sus APIs oficiales.*
 - [~] US-3.6 Armar la lista de seguimiento importando un subconjunto del registro de empleadores de career-ops (CC BY 4.0, con atribución) y startups de Startups Argentina con ATS detectado. *career-ops: `jsi sources import-registry` sobre un archivo descargado. Startups Argentina: por ahora sólo agregando la URL de empleos de cada startup; la detección automática del ATS a partir del sitio pasa a R1.*
 
-### E4 — Job Matching (Iteración 4)
-- US-4.1 Filtros excluyentes según mis preferencias, con motivo.
-- US-4.2 Extracción de requisitos por reglas y diccionario de skills.
-- US-4.3 Score configurable y explicable, prioridad y recomendación.
-- US-4.4 CV base recomendado.
-- US-4.5 Ajustes de scoring por **alineación con mi objetivo profesional** y **señales de alerta** (red flags) configurables.
-- US-4.6 Proveedor asistido: exportar un paquete de evaluación para Claude/ChatGPT/Gemini e importar la respuesta validada.
+### E4 — Job Matching (Iteración 4) — ✅
+- [x] US-4.1 Filtros excluyentes según mis preferencias, con motivo. *Modalidad, ubicación (la mudanza convierte la exclusión en ajuste), salario por moneda sin tipo de cambio (`alternative_min_salaries`), empresas y palabras excluidas. Las excluidas quedan descartadas en forma reversible; si las restaurás, no se vuelven a descartar.*
+- [x] US-4.2 Extracción de requisitos por reglas y diccionario de skills. *`config/skills.yaml`: 106 skills en familias y 8 familias de rol; secciones ES/EN, años, idiomas CEFR (inglés B2 implícito si la vacante está en inglés), formación.*
+- [x] US-4.3 Score configurable y explicable, prioridad y recomendación. *`config/scoring.yaml`; detalle con desglose en /vacantes, badges y orden "Mayor compatibilidad". Reevaluación sólo si cambió la vacante, el perfil o la configuración.*
+- [x] US-4.4 CV base recomendado. *Por `focus_tags` del CV frente al rol y las skills pedidas; desempata el idioma de la vacante.*
+- [x] US-4.5 Ajustes de scoring por **alineación con mi objetivo profesional** y **señales de alerta** (red flags) configurables. *También resta cuando el rol es aquello de lo que el objetivo se aleja ("más que desarrollo").*
+- [x] US-4.6 Proveedor asistido: exportar un paquete de evaluación para Claude/ChatGPT/Gemini e importar la respuesta validada. *Panel en /vacantes y `jsi matching export-pending` / `import`. Perfil redactado; citas y evidencias validadas (lo inventado pasa a "sin información"). El skill de Claude Code queda para R1.*
 
 ### E5 — Dashboard (Iteración 5)
 - US-5.1 Tabla con filtros (puesto, empresa, modalidad, prioridad, compatibilidad) y buscador.

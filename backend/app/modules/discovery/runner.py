@@ -453,6 +453,31 @@ class _Heartbeat:
                 log.warning("search_heartbeat_failed", run_id=str(self.run_id))
 
 
+# Callables run after every search with a fresh session (e.g. matching evaluates the new
+# postings). Registered by the composition root (app.main / app.cli), so Discovery never
+# imports the modules that depend on it (ADR-0013).
+PostRunHook = Callable[[Session], object]
+_post_run_hooks: list[PostRunHook] = []
+
+
+def register_post_run_hook(hook: PostRunHook) -> None:
+    if hook not in _post_run_hooks:
+        _post_run_hooks.append(hook)
+
+
+def _run_post_hooks() -> None:
+    for hook in _post_run_hooks:
+        try:
+            with get_sessionmaker()() as session:
+                hook(session)
+        except Exception as exc:  # noqa: BLE001 - a failing hook must not fail the search
+            log.warning(
+                "post_run_hook_failed",
+                hook=getattr(hook, "__name__", "hook"),
+                error_type=type(exc).__name__,
+            )
+
+
 def execute_run(run_id: uuid.UUID) -> None:
     """Run a queued search in this process: own session, advisory lock and heartbeat.
 
@@ -473,6 +498,7 @@ def execute_run(run_id: uuid.UUID) -> None:
         try:
             with _Heartbeat(run_id, clock), get_sessionmaker()() as session:
                 SearchRunner(session, clock=clock).run(run_id)
+            _run_post_hooks()
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
             lock_conn.commit()

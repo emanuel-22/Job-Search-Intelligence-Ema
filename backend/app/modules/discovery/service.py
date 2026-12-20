@@ -273,7 +273,7 @@ class DiscoveryService:
         # user ("manual") are never undone automatically.
         replaces_rejected = reopen and active is not None and active.reason == "not_a_job"
         if replaces_rejected:
-            active.reverted_at = now
+            active.reverted_at, active.reverted_by = now, "rule"
             posting.status = "open"
             change = "updated"
 
@@ -309,7 +309,7 @@ class DiscoveryService:
 
         # Seen again after being detected as closed: it reappeared, so it was reposted.
         if reopen and posting.status == "closed" and active and active.reason == "closed":
-            active.reverted_at = now
+            active.reverted_at, active.reverted_by = now, "rule"
             posting.status = "open"
             posting.closed_at = None
             posting.reposted_at = p.posted_at if p.date_confidence == "confirmed" else now
@@ -323,7 +323,7 @@ class DiscoveryService:
         items, total = self.repo.list_postings(view, query, limit, offset)
         reasons = self.repo.active_discard_reasons([p.id for p in items])
         return PostingListOut(
-            items=[_summary(p, reasons.get(p.id)) for p in items],
+            items=[posting_summary(p, reasons.get(p.id)) for p in items],
             total=total,
             counts=self.repo.count_by_view(),
         )
@@ -331,7 +331,7 @@ class DiscoveryService:
     def get_posting(self, posting_id: uuid.UUID) -> PostingDetailOut:
         posting = self._require_posting(posting_id)
         active = self.repo.active_discard(posting.id)
-        summary = _summary(posting, active.reason if active else None)
+        summary = posting_summary(posting, active.reason if active else None)
         return PostingDetailOut(
             **summary.model_dump(),
             description=posting.description,
@@ -382,11 +382,43 @@ class DiscoveryService:
         active = self.repo.active_discard(posting.id)
         if active is None:
             raise ConflictError("posting is not discarded")
-        active.reverted_at = self.clock.now()
+        active.reverted_at, active.reverted_by = self.clock.now(), "user"
         posting.status = "open"
         posting.closed_at = None
         self.session.commit()
         return self.get_posting(posting.id)
+
+    # --- rule discards owned by other modules (e.g. matching's preference filters) ---
+    def apply_rule_discard(
+        self, posting: JobPosting, reason: str, detail: str, rule_ref: str
+    ) -> bool:
+        """Discard an open posting by a rule. Never overrides an active discard, and never
+        repeats one the user already reverted (the user's decision wins). Does not commit."""
+        if posting.status != "open" or self.repo.active_discard(posting.id) is not None:
+            return False
+        if self.repo.user_reverted(posting.id, reason, rule_ref):
+            return False
+        self.repo.add(
+            PostingDiscard(
+                job_posting_id=posting.id,
+                reason=reason,
+                detail=detail,
+                rule_ref=rule_ref,
+                discarded_at=self.clock.now(),
+            )
+        )
+        posting.status = "discarded"
+        return True
+
+    def revert_rule_discard(self, posting: JobPosting, rule_prefix: str) -> bool:
+        """Undo an active discard made by a rule whose `rule_ref` starts with `rule_prefix`
+        (the rule no longer applies, e.g. the user changed preferences). Does not commit."""
+        active = self.repo.active_discard(posting.id)
+        if active is None or not (active.rule_ref or "").startswith(rule_prefix):
+            return False
+        active.reverted_at, active.reverted_by = self.clock.now(), "rule"
+        posting.status = "open"
+        return True
 
     # --- helpers ---
     def _require_source(self, key: str) -> Source:
@@ -424,7 +456,7 @@ def _merge(posting: JobPosting, p: PreparedPosting, overwrite: bool) -> Prepared
     return merged
 
 
-def _summary(p: JobPosting, discard_reason: str | None) -> PostingSummaryOut:
+def posting_summary(p: JobPosting, discard_reason: str | None) -> PostingSummaryOut:
     return PostingSummaryOut(
         id=p.id,
         title=p.title,

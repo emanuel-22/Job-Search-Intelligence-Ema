@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from
 import {
   ApiError,
   type Certification,
+  type Preferences,
   type Profile,
   type ProfileSource,
   type Skill,
@@ -228,14 +229,7 @@ export function ProfileView() {
             value={doc.preferences.work_modes.map((m) => WORK_MODE_LABELS[m]).join(", ")}
           />
           <Pref label="Ubicaciones" value={doc.preferences.allowed_locations.join(", ")} />
-          <Pref
-            label="Salario mínimo"
-            value={
-              doc.preferences.min_salary
-                ? `${doc.preferences.min_salary} ${doc.preferences.salary_currency ?? ""}`
-                : ""
-            }
-          />
+          <Pref label="Salario mínimo" value={minimumSalaries(doc.preferences)} />
           <Pref label="Objetivo profesional" value={doc.preferences.north_star ?? ""} />
         </dl>
       </Section>
@@ -527,4 +521,17 @@ function AddLinkForm({ onAdded }: { onAdded: () => Promise<void> }) {
       </p>
     </form>
   );
+}
+
+function minimumSalaries(prefs: Preferences): string {
+  const period = (p: string | null) =>
+    p === "yearly" ? " anual" : p === "monthly" ? " mensual" : "";
+  const amount = (value: string) => Number(value).toLocaleString("es-AR");
+  const main = prefs.min_salary
+    ? [`${prefs.salary_currency ?? ""} ${amount(prefs.min_salary)}${period(prefs.salary_period)}`]
+    : [];
+  const alternatives = (prefs.alternative_min_salaries ?? []).map(
+    (s) => `${s.currency} ${amount(s.amount)}${period(s.period)}`,
+  );
+  return [...main, ...alternatives].map((s) => s.trim()).join(" o ");
 }

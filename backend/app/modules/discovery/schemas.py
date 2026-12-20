@@ -116,6 +116,7 @@ class DiscardOut(BaseModel):
     rule_ref: str | None
     discarded_at: datetime
     reverted_at: datetime | None
+    reverted_by: str | None = None
 
 
 class SightingOut(BaseModel):

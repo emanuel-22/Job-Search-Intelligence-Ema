@@ -47,10 +47,11 @@ const profile: Profile = {
       work_modes: [],
       allowed_locations: [],
       relocation: null,
-      min_salary: null,
+      min_salary: "1000000",
       target_salary: null,
-      salary_currency: null,
-      salary_period: null,
+      salary_currency: "ARS",
+      salary_period: "monthly",
+      alternative_min_salaries: [{ amount: "1500", currency: "USD", period: "monthly" }],
       excluded_companies: [],
       excluded_keywords: [],
       north_star: null,
@@ -93,6 +94,10 @@ describe("ProfileView", () => {
     expect(screen.getByText(/Intermedio/)).toBeInTheDocument();
     const seniority = screen.getByText("Seniority", { selector: "dt" });
     expect(seniority.nextElementSibling).toHaveTextContent("Sin definir");
+    const salary = screen.getByText("Salario mínimo", { selector: "dt" });
+    expect(salary.nextElementSibling).toHaveTextContent(
+      "ARS 1.000.000 mensual o USD 1.500 mensual",
+    );
   });
 
   it("shows import instructions when there is no profile yet", async () => {

@@ -34,6 +34,7 @@ ACTIVE_RUN_STATUSES = ("queued", "running")
 RUN_SOURCE_STATUSES = ("pending", "running", "succeeded", "failed", "skipped")
 SIGHTING_CHANGES = ("new", "updated", "unchanged", "reposted")
 MATCHED_BY = ("external_id", "link", "fingerprint", "content")
+REVERTED_BY = ("rule", "user")
 DISCARD_REASONS = (
     "duplicate",
     "closed",
@@ -193,6 +194,7 @@ class PostingDiscard(Base):
     __tablename__ = "posting_discards"
     __table_args__ = (
         CheckConstraint(_in("reason", DISCARD_REASONS), name="reason_allowed"),
+        CheckConstraint(_in("reverted_by", REVERTED_BY), name="reverted_by_allowed"),
         # At most one active (not reverted) discard per posting.
         Index(
             "uq_posting_discards_active",
@@ -211,6 +213,9 @@ class PostingDiscard(Base):
     rule_ref: Mapped[str | None] = mapped_column(String(64))
     discarded_at: Mapped[datetime]
     reverted_at: Mapped[datetime | None]
+    # Who undid it: "rule" (the condition stopped applying) or "user" (an explicit restore,
+    # which rules must respect and never repeat).
+    reverted_by: Mapped[str | None] = mapped_column(String(8))
 
 
 class SourceSyncState(Base):

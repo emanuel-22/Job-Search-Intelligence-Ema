@@ -15,18 +15,15 @@
 ```
 profiles 1─* profile_versions        (documento JSONB del perfil + historial inmutable)
 profile_sources                       cv_documents          (registros independientes: un solo usuario)
-skill 1─* skill_alias                 (catálogo de skills: Iteración 4)
+(skills y pesos: backend/config/skills.yaml y scoring.yaml, versionados — ADR-0018)
 
 source 1─1 source_sync_state          company 1─* company_alias
 source 1─* raw_document 1─* job_sighting *─1 job_posting *─1 company
 search_run 1─* search_run_source *─1 source
 search_run 1─* job_sighting
-job_posting 1─* job_requirement       job_posting 1─* job_skill *─1 skill
 job_posting 1─* posting_discard
-job_posting 1─* evaluation *─1 profile_version
-evaluation 1─* requirement_assessment *─1 job_requirement
+job_posting 1─0..1 evaluation 1─* requirement_assessment   (evaluation guarda profile_version)
 job_posting 1─0..1 application 1─* application_event
-ai_call *─1 search_run | evaluation (opcionales)
 ```
 
 ## Núcleo: perfil (implementado en la Iteración 1)
@@ -62,7 +59,7 @@ Reglas de validación ("nada se inventa"):
 **Por qué un documento y no tablas por sección** (cambio respecto del diseño v0.2):
 - Es lo que se revisa y edita como unidad (YAML ↔ UI) y lo que cada evaluación necesita congelar como versión; con tablas habría que reconstruir el snapshot uniendo 8 tablas.
 - Un solo usuario y pocos cientos de ítems: no hay consultas relacionales sobre el perfil que justifiquen la normalización.
-- Contrapartida: la integridad la garantiza Pydantic, no claves foráneas. Si el matching (Iteración 4) necesita consultar skills por SQL, se agregará el catálogo `skill` / `skill_alias` y una proyección derivada del documento.
+- Contrapartida: la integridad la garantiza Pydantic, no claves foráneas. El matching (Iteración 4) no lo necesitó: deriva las skills del documento en memoria con el diccionario `skills.yaml` (ADR-0018).
 - `profile_sources` y `cv_documents` sí son tablas, porque se administran por separado (formulario de enlaces, archivos) y no versionan con el contenido.
 
 ## Job Discovery
@@ -83,13 +80,11 @@ Reglas de validación ("nada se inventa"):
 | `raw_document` | source_id, external_id, url, content_hash (único por fuente), fetched_at, payload |
 | `job_posting` | company_id, company_name_raw, title, title_normalized, seniority, location, location_normalized, work_mode (remote / hybrid / onsite / unknown), employment_type, description, salary_min/max/currency/period, canonical_url, fingerprint, apply_channel (external_url / email / platform / unknown), apply_url, apply_email, **posted_at**, **source_updated_at**, **reposted_at**, **first_discovered_at**, **last_seen_at**, **closed_at**, date_confidence (confirmed / estimated / unknown), date_source, status (open / closed / discarded), link_status (ok / invalid / unchecked), missing_snapshot_count |
 | `job_sighting` | job_posting_id, source_id, raw_document_id, search_run_id, external_id, source_url, seen_at, change (new / updated / unchanged / reposted) |
-| `posting_discard` | job_posting_id, reason (ver catálogo), detail, rule_ref, discarded_at, reverted_at |
-| `job_requirement` | job_posting_id, text, kind (must / nice), category (skill / experience / language / education / other), source_quote |
-| `job_skill` | job_posting_id, skill_id, required |
+| `posting_discard` | job_posting_id, reason (ver catálogo), detail, rule_ref, discarded_at, reverted_at, reverted_by (rule / user; Iteración 4) |
 
 ### Catálogo de motivos de descarte
 
-`duplicate` · `closed` · `invalid_link` · `not_a_job` · `filter_work_mode` · `filter_location` · `filter_salary` · `filter_excluded_company` · `filter_excluded_keyword` · `filter_language` · `filter_seniority` · `manual`. Los descartes son **reversibles** (`reverted_at`).
+`duplicate` · `closed` · `invalid_link` · `not_a_job` · `filter_work_mode` · `filter_location` · `filter_salary` · `filter_excluded_company` · `filter_excluded_keyword` · `filter_language` · `filter_seniority` · `manual`. Los descartes son **reversibles** (`reverted_at`). Desde la Iteración 4, `reverted_by` registra quién lo revirtió: `user` (Restaurar) o `rule` (la condición dejó de aplicar). Los descartes `filter_*` los aplica Matching con `rule_ref = "matching:<motivo>"` y nunca repite uno que la persona revirtió.
 
 ### Búsquedas
 
@@ -144,15 +139,22 @@ Reglas de fusión (Iteración 2):
 - (Iteración 3) Las coincidencias débiles (fingerprint, contenido) nunca unen dos vacantes con IDs de ATS distintos ni con distinto `external_id` de la misma fuente: una empresa puede publicar el mismo puesto varias veces.
 - (Iteración 3) Textos largos se recortan al tamaño de su columna (por ejemplo, Himalayas lista decenas de países); los IDs de más de 200 caracteres se reemplazan por su hash `sha256:` (nunca se truncan).
 
-## Job Matching
+## Job Matching (implementado en la Iteración 4)
+
+Decisiones en [ADR-0018](adr/0018-matching-config-files-and-current-evaluation.md). El diccionario de skills y los pesos **no** están en tablas: viven en `backend/config/skills.yaml` y `scoring.yaml`, versionados.
 
 | Tabla | Campos principales |
 |---|---|
-| `evaluation` | job_posting_id, profile_version_id, scoring_config_version, extractor (rules / ollama / anthropic), extractor_version, model, status (completed / excluded / pending_budget / failed), score, priority (high / medium / low / excluded), recommendation (apply / consider / skip), recommended_cv_id, transferable_skills[], gaps[], rationale, confidence, breakdown JSONB |
-| `requirement_assessment` | evaluation_id, job_requirement_id, verdict (met / partial / unmet / unknown), evidence_profile_refs[], evidence_quote, degraded |
-| `ai_call` | provider, model, purpose, input_tokens, output_tokens, estimated_cost_usd, latency_ms, status, error — sólo para proveedores de IA |
+| `evaluations` | job_posting_id (**único**: una evaluación vigente por vacante) · entradas: posting_content_hash, profile_version, scoring_version, skills_version, extractor (`rules` / `assisted:<herramienta>`), extractor_version (`rules-1` / `assisted-1`) · resultados: status (completed / excluded), score, base_score, priority (high / medium / low / excluded), recommendation (apply / consider / skip), confidence (high / medium / low), role_family, recommended_cv_key, cv_reason, rationale, posting_language, sections_found · JSONB: exclusions, adjustments, transferable, gaps · evaluated_at |
+| `requirement_assessments` | evaluation_id, position, text, kind (must / nice), category (skill / experience / language / education / other), skill, quote, verdict (met / partial / unmet / unknown), evidence[] (claves del perfil), note, implicit, degraded |
 
-Caché: única por `(job_posting_id, content_hash, profile_version_id, scoring_config_version, extractor, extractor_version, model)`.
+**Vigencia**: una evaluación está vigente si coinciden el hash del contenido de la vacante, la versión del perfil, las versiones de `scoring.yaml` y `skills.yaml` y, para `rules`, la versión del extractor. Si no, se recalcula y reemplaza (CA-MATCH-1).
+
+**Candidatas a evaluar**: vacantes abiertas, más las descartadas por los filtros de Matching (se vuelven a revisar por si cambiaron las preferencias).
+
+Desvíos respecto del diseño inicial:
+- No se crearon `job_requirement`, `job_skill` ni el catálogo `skill` / `skill_alias`: los requisitos se guardan con su veredicto y las skills en el YAML.
+- No se creó `ai_call`: no hay proveedores por API todavía. El proveedor asistido no hace llamadas.
 
 ## Application Tracker
 
@@ -165,4 +167,4 @@ Estados: `new`, `no_application`, `applied_pending`, `interviewing`, `offer_rece
 
 ## Career Intelligence
 
-Sin tablas propias en el MVP: **vistas/consultas agregadas** sobre `job_skill`, `job_requirement`, `requirement_assessment`, `evaluation` y `job_posting` (skills más solicitadas, brechas recurrentes, roles con mayor compatibilidad, modalidades). En R1/R2 se evalúa `learning_resource` (catálogo configurable de capacitación vinculado a skills) y snapshots periódicos para tendencias.
+Sin tablas propias en el MVP: **vistas/consultas agregadas** sobre `requirement_assessments` (incluida su columna `skill`), `evaluations` y `job_postings` (skills más solicitadas, brechas recurrentes, roles con mayor compatibilidad, modalidades). En R1/R2 se evalúa `learning_resource` (catálogo configurable de capacitación vinculado a skills) y snapshots periódicos para tendencias.

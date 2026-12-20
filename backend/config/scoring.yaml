@@ -1,0 +1,56 @@
+# Deterministic scoring configuration (docs/SCORING.md §5). Every evaluation stores `version`:
+# bump it when changing weights or thresholds so stored evaluations are recomputed.
+version: 1
+
+weights:
+  kind: { must: 2.0, nice: 1.0 }
+  category: { skill: 1.0, experience: 1.2, language: 1.0, education: 0.6, other: 0.5 }
+
+# Verdict values (unknown is left out of the denominator and reported apart).
+verdicts: { met: 1.0, partial: 0.5, unmet: 0.0 }
+
+# Points added to / subtracted from the base score. Each one is shown in the breakdown.
+adjustments:
+  role_match: 5            # the title matches one of your target roles
+  north_star_alignment: 8  # the role belongs to the families named in your professional goal
+  north_star_misalignment: -8  # the role is what your goal moves away from ("más que ...")
+  seniority_below: -10     # junior/intern posting while you look for higher levels
+  seniority_above: -5      # staff/principal/lead level above your range
+  relocation_required: -10 # hybrid elsewhere or remote restricted to another country (only
+                           # when relocation is open; otherwise the posting is excluded)
+  salary_below_target: -5  # published salary below your target salary
+
+# Warning signs: each matching rule subtracts points and is shown in the justification.
+red_flags:
+  - key: commission_only
+    label: Pago sólo por comisión
+    penalty: -15
+    patterns: ["solo comision", "solo a comision", "100% comision", "100% a comision", "commission only", "commission-only", "commission based only"]
+  - key: unpaid
+    label: Trabajo no remunerado
+    penalty: -20
+    patterns: ["ad honorem", "unpaid", "sin remuneracion", "no remunerad"]
+  - key: mlm
+    label: Venta multinivel
+    penalty: -20
+    patterns: ["multinivel", "network marketing", "multi-level marketing", "venta directa por catalogo"]
+  - key: too_much_experience_for_junior
+    label: Exige muchos años de experiencia para un rol junior
+    penalty: -10
+    min_years_for_junior: 5
+
+coverage:
+  min_known_ratio: 0.5     # below this share of evaluable requirements, confidence is "low"
+  high_known_ratio: 0.75
+
+priority_thresholds: { high: 75, medium: 55 }   # below medium -> low
+
+recommendation:
+  apply: { min_score: 70, max_unmet_must: 1 }
+  consider: { min_score: 50 }
+
+# Implicit requirement when a posting is written in English and states no English level.
+implicit_english_level: B2
+
+# Experience: "partial" when you have at least this share of the years asked for.
+experience_partial_ratio: 0.6

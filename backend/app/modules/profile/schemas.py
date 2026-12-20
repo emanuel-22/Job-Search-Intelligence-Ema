@@ -117,6 +117,12 @@ class Skill(StrictModel):
     )
 
 
+class SalaryAmount(StrictModel):
+    amount: Decimal = Field(ge=0)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    period: Literal["monthly", "yearly"] = "monthly"
+
+
 class Preferences(StrictModel):
     target_roles: list[str] = []
     seniority: list[str] = []
@@ -127,6 +133,10 @@ class Preferences(StrictModel):
     target_salary: Decimal | None = Field(default=None, ge=0)
     salary_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     salary_period: Literal["monthly", "yearly"] | None = None
+    alternative_min_salaries: list[SalaryAmount] = Field(
+        default=[],
+        description="Minimums in other currencies (e.g. USD), compared without exchange rates.",
+    )
     excluded_companies: list[str] = []
     excluded_keywords: list[str] = []
     north_star: str | None = Field(

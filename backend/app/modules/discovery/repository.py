@@ -114,6 +114,20 @@ class DiscoveryRepository:
             )
         )
 
+    def user_reverted(self, posting_id: uuid.UUID, reason: str, rule_ref: str) -> bool:
+        return bool(
+            self.session.scalar(
+                select(
+                    exists().where(
+                        PostingDiscard.job_posting_id == posting_id,
+                        PostingDiscard.reason == reason,
+                        PostingDiscard.rule_ref == rule_ref,
+                        PostingDiscard.reverted_by == "user",
+                    )
+                )
+            )
+        )
+
     def active_discard(self, posting_id: uuid.UUID) -> PostingDiscard | None:
         return self.session.scalar(
             select(PostingDiscard).where(

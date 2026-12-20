@@ -8,6 +8,7 @@ import yaml
 from pydantic import ValidationError
 
 from app import __version__
+from app.composition import register_hooks
 from app.core.errors import DomainError
 from app.db import get_sessionmaker
 from app.modules.discovery.runner import execute_run
@@ -22,6 +23,9 @@ from app.modules.discovery.search import SearchService
 from app.modules.discovery.service import DiscoveryService
 from app.modules.discovery.sources import SourceService
 from app.modules.discovery.watchlist import SUPPORTED_ATS, specs_from_registry
+from app.modules.matching.assisted import AssistedService
+from app.modules.matching.schemas import AssistedExportIn, AssistedImportIn
+from app.modules.matching.service import MatchingService
 from app.modules.profile.schemas import ProfileImportFile
 from app.modules.profile.service import ProfileService
 
@@ -34,6 +38,9 @@ search_app = typer.Typer(help="On-demand incremental search.", no_args_is_help=T
 app.add_typer(search_app, name="search")
 sources_app = typer.Typer(help="Manage the watchlist of sources.", no_args_is_help=True)
 app.add_typer(sources_app, name="sources")
+matching_app = typer.Typer(help="Evaluate postings against the profile.", no_args_is_help=True)
+app.add_typer(matching_app, name="matching")
+register_hooks()  # a CLI search also evaluates what it found
 
 
 def _fail(exc: Exception) -> typer.Exit:
@@ -238,6 +245,81 @@ def sources_import_registry(
     with get_sessionmaker()() as session:
         result = SourceService(session).add_specs(specs)
     typer.echo(f"Added {len(result.created)}, already present {len(result.existing)}.")
+
+
+# --- matching -------------------------------------------------------------------------------
+
+_PRIORITY_LABELS = {"high": "alta", "medium": "media", "low": "baja", "excluded": "excluida"}
+
+
+@matching_app.command("evaluate")
+def matching_evaluate(
+    force: Annotated[bool, typer.Option(help="Re-evaluate even current evaluations.")] = False,
+) -> None:
+    """Evaluate pending postings with the deterministic rule engine."""
+    with get_sessionmaker()() as session:
+        try:
+            s = MatchingService(session).evaluate_pending(force=force)
+        except DomainError as exc:
+            raise _fail(exc) from exc
+    typer.secho(
+        f"Evaluadas {s.evaluated} de {s.candidates} ({s.current} ya al día); excluidas "
+        f"{s.excluded}, descartadas {s.discarded}, restauradas {s.restored}, "
+        f"mantenidas por vos {s.kept_by_user}. Perfil v{s.profile_version}.",
+        fg=typer.colors.GREEN,
+    )
+
+
+@matching_app.command("ranking")
+def matching_ranking(limit: Annotated[int, typer.Option(min=1, max=200)] = 20) -> None:
+    """Show open postings ordered by estimated compatibility."""
+    with get_sessionmaker()() as session:
+        ranking = MatchingService(session).ranking(limit=limit)
+    for item in ranking.items:
+        e, p = item.evaluation, item.posting
+        score = f"{e.score:5.1f}" if e.score is not None else "  -  "
+        typer.echo(f"{score} [{_PRIORITY_LABELS[e.priority]:<8}] {p.title} — {p.company or '?'}")
+
+
+@matching_app.command("export-pending")
+def matching_export(
+    path: Annotated[Path, typer.Argument(dir_okay=False, help="Where to write the package.")],
+    limit: Annotated[int, typer.Option(min=1, max=20)] = 5,
+) -> None:
+    """Write an evaluation package to paste into Claude, ChatGPT or Gemini (ADR-0017)."""
+    with get_sessionmaker()() as session:
+        try:
+            package = AssistedService(MatchingService(session)).export(
+                AssistedExportIn(limit=limit)
+            )
+        except DomainError as exc:
+            raise _fail(exc) from exc
+    path.write_text(package.prompt, encoding="utf-8")
+    typer.echo(f"Package with {len(package.posting_ids)} posting(s) written to {path}")
+
+
+@matching_app.command("import")
+def matching_import(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Assistant's JSON.")],
+    tool: Annotated[str, typer.Option(help="claude | chatgpt | gemini | other")] = "claude",
+) -> None:
+    """Import the JSON answer of an assistant for an exported package."""
+    try:
+        data = AssistedImportIn(tool=tool, response=path.read_text(encoding="utf-8"))  # type: ignore[arg-type]
+    except ValidationError as exc:
+        raise _fail(exc) from exc
+    with get_sessionmaker()() as session:
+        try:
+            result = AssistedService(MatchingService(session)).import_response(data)
+        except DomainError as exc:
+            raise _fail(exc) from exc
+    typer.secho(
+        f"Importadas {len(result.imported)}; requisitos degradados {result.degraded}; "
+        f"rechazadas {len(result.rejected)}.",
+        fg=typer.colors.GREEN,
+    )
+    for r in result.rejected:
+        typer.echo(f"- {r.posting_id}: {r.error}")
 
 
 if __name__ == "__main__":

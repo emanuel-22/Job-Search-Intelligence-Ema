@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.composition import register_hooks
 from app.config import get_settings
 from app.core.errors import ConflictError, DomainError, DomainValidationError, NotFoundError
 from app.db import get_sessionmaker
@@ -16,6 +17,7 @@ from app.logging_config import configure_logging, get_logger
 from app.modules.discovery.router import router as discovery_router
 from app.modules.discovery.router import search_router, sources_router
 from app.modules.discovery.search import SearchService
+from app.modules.matching.router import router as matching_router
 from app.modules.profile.router import router as profile_router
 
 _STATUS_BY_ERROR = {NotFoundError: 404, ConflictError: 409, DomainValidationError: 422}
@@ -62,6 +64,8 @@ def create_app() -> FastAPI:
     app.include_router(discovery_router)
     app.include_router(search_router)
     app.include_router(sources_router)
+    app.include_router(matching_router)
+    register_hooks()
 
     get_logger(__name__).info(
         "app_started", env=settings.app_env, llm_provider=settings.llm_provider

@@ -9,7 +9,10 @@ import {
   type PostingView,
   postingsApi,
 } from "@/lib/api/postings";
+import { type Score, matchingApi } from "@/lib/api/matching";
 
+import { AssistedPanel } from "./assisted-panel";
+import { EvaluationPanel, ScoreBadge } from "./evaluation-panel";
 import { ImportForm } from "./import-form";
 import { SearchPanel } from "./search-panel";
 import {
@@ -20,9 +23,21 @@ import {
   WORK_MODE_LABELS,
   formatDate,
   formatSalary,
+  matchingErrorMessage,
 } from "./labels";
 
 const VIEWS: PostingView[] = ["active", "unverified", "discarded"];
+
+type SortOrder = "recent" | "fit";
+
+/** Best estimated compatibility first; excluded or unscored postings last. */
+export function sortByFit(items: PostingSummary[], scores: Record<string, Score>) {
+  const value = (id: string) => {
+    const s = scores[id];
+    return !s || s.status === "excluded" || s.score === null ? -1 : s.score;
+  };
+  return [...items].sort((a, b) => value(b.id) - value(a.id));
+}
 
 const VIEW_HELP: Record<PostingView, string> = {
   active: "Vacantes abiertas con fecha de publicación confirmada por la fuente.",
@@ -38,21 +53,51 @@ export function PostingsView() {
   const [list, setList] = useState<PostingList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [scores, setScores] = useState<Record<string, Score>>({});
+  const [sort, setSort] = useState<SortOrder>("recent");
+  const [matchingNote, setMatchingNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setList(await postingsApi.list(view, appliedQuery || undefined));
+      const fetched = await postingsApi.list(view, appliedQuery || undefined);
+      setList(fetched);
       setError(null);
+      const found = await matchingApi.scores(fetched.items.map((p) => p.id));
+      setScores(Object.fromEntries(found.map((s) => [s.posting_id, s])));
     } catch (e) {
       setError((e as Error).message);
     }
   }, [view, appliedQuery]);
+
+  /** Evaluate what is pending (cheap and deterministic), then reload the list. */
+  const refresh = useCallback(async () => {
+    try {
+      const summary = await matchingApi.evaluate();
+      setMatchingNote(
+        summary.evaluated > 0
+          ? `Se evaluaron ${summary.evaluated} vacante(s) contra tu perfil v${summary.profile_version}.`
+          : null,
+      );
+    } catch (e) {
+      setMatchingNote(matchingErrorMessage(e));
+    }
+    await load();
+  }, [load]);
 
   useEffect(() => {
     // Fetch on mount and whenever the tab or the search changes.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  useEffect(() => {
+    // Evaluate pending postings once when the page opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const items = list ? (sort === "fit" ? sortByFit(list.items, scores) : list.items) : [];
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,9 +114,11 @@ export function PostingsView() {
         </p>
       </header>
 
-      <SearchPanel onFinished={load} />
+      <SearchPanel onFinished={refresh} />
 
-      <ImportForm onImported={load} />
+      <ImportForm onImported={refresh} />
+
+      <AssistedPanel onImported={load} />
 
       <section aria-labelledby="list-title" className="flex flex-col gap-4">
         <h2 id="list-title" className="sr-only">
@@ -118,7 +165,36 @@ export function PostingsView() {
             </button>
           </form>
         </div>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{VIEW_HELP[view]}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{VIEW_HELP[view]}</p>
+          <div role="group" aria-label="Orden" className="flex gap-1 text-sm">
+            {(
+              [
+                ["recent", "Más recientes"],
+                ["fit", "Mayor compatibilidad"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={sort === value}
+                onClick={() => setSort(value)}
+                className={
+                  sort === value
+                    ? "rounded-md bg-zinc-800 px-2 py-1 text-white dark:bg-zinc-200 dark:text-zinc-900"
+                    : "rounded-md border border-zinc-300 px-2 py-1 dark:border-zinc-700"
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {matchingNote && (
+          <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+            {matchingNote}
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="text-red-700 dark:text-red-400">
@@ -129,10 +205,11 @@ export function PostingsView() {
           <p className="italic text-zinc-500">No hay vacantes en esta vista.</p>
         )}
         <ul className="flex flex-col gap-2">
-          {list?.items.map((posting) => (
+          {items.map((posting) => (
             <PostingRow
               key={posting.id}
               posting={posting}
+              score={scores[posting.id]}
               open={openId === posting.id}
               onToggle={() => setOpenId(openId === posting.id ? null : posting.id)}
               onChanged={load}
@@ -146,11 +223,13 @@ export function PostingsView() {
 
 function PostingRow({
   posting,
+  score,
   open,
   onToggle,
   onChanged,
 }: {
   posting: PostingSummary;
+  score: Score | undefined;
   open: boolean;
   onToggle: () => void;
   onChanged: () => Promise<void>;
@@ -170,7 +249,8 @@ function PostingRow({
         aria-expanded={open}
         className="flex w-full flex-col gap-1 px-4 py-3 text-left"
       >
-        <span className="font-medium">
+        <span className="flex flex-wrap items-center gap-2 font-medium">
+          <ScoreBadge score={score} />
           {posting.title}
           {posting.company && (
             <span className="font-normal text-zinc-600 dark:text-zinc-400">
@@ -235,6 +315,7 @@ function PostingDetailPanel({ id, onChanged }: { id: string; onChanged: () => Pr
 
   return (
     <div className="flex flex-col gap-3 border-t border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
+      <EvaluationPanel postingId={id} />
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
         {link && (
           <>

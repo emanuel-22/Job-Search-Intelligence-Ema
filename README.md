@@ -2,14 +2,14 @@
 
 Sistema personal para **descubrir, centralizar, evaluar, priorizar y gestionar oportunidades laborales**, con costo operativo cero y sin perder el control de las decisiones de postulación.
 
-> Estado: **Iteración 0 + redefinición de alcance v0.2** ✅ · Ver el [roadmap](docs/ROADMAP.md).
+> Estado: Iteraciones 0–4 ✅ · Próxima: Iteración 5 (dashboard) · Ver el [roadmap](docs/ROADMAP.md).
 
 ## Qué hace (MVP)
 
 Cuatro módulos sobre un perfil profesional versionado:
 
 - **Job Discovery**: botón *"Buscar nuevas oportunidades"* que busca de forma incremental en fuentes **autorizadas y gratuitas** (portales ATS de empresas, GetOnBoard, agregadores remotos, importación manual), desde la última búsqueda exitosa de cada fuente, con deduplicación, normalización y verificación de fechas ([catálogo de fuentes](docs/SOURCES_POLICY.md)).
-- **Job Matching**: score de **compatibilidad estimada** 0–100 con un motor **determinista** y explicable; IA opcional (Ollama local o Claude) con la misma interfaz ([por qué](docs/adr/0012-zero-cost-ai-providers.md)).
+- **Job Matching**: score de **compatibilidad estimada** 0–100 con un motor **determinista** y explicable, más un modo asistido en el que pegás un paquete en tu propio Claude/ChatGPT/Gemini ([cómo se calcula](docs/SCORING.md), [por qué](docs/adr/0012-zero-cost-ai-providers.md)).
 - **Application Tracker**: estados de candidatura con historial, export CSV y reporte HTML.
 - **Career Intelligence**: skills más solicitadas y brechas recurrentes en las vacantes analizadas.
 
@@ -85,6 +85,29 @@ docker compose exec backend jsi sources import-registry data/private/greenhouse-
 ```
 
 Cada fuente importada guarda la atribución, que se muestra en /fuentes. Sin filtros, se rechazan más de 50 tableros a la vez.
+
+### Evaluar vacantes (matching)
+
+Al abrir **Vacantes**, y después de cada búsqueda o importación, JSIS evalúa contra tu perfil las vacantes nuevas o que cambiaron. Cada vacante muestra su compatibilidad estimada. **Mayor compatibilidad** ordena por puntaje, y el detalle explica el cálculo:
+- requisitos cumplidos con su evidencia en tu perfil;
+- ajustes;
+- CV sugerido.
+
+Las vacantes que no cumplen tus preferencias (por ejemplo, presencial fuera de tu zona) pasan a **Descartadas** con el motivo; si restaurás una, no se vuelve a descartar. Pesos y diccionario: `backend/config/scoring.yaml` y `skills.yaml`. Si los cambiás, subí su `version` y reiniciá el backend.
+
+**Evaluación asistida (opcional, costo cero):** en Vacantes → *Evaluación asistida*:
+1. Generá el paquete (tu perfil va resumido, sin nombre, contacto, empresas ni salario).
+2. Pegalo en tu asistente.
+3. Pegá la respuesta JSON en JSIS.
+
+JSIS valida citas y evidencias, y recalcula el puntaje con sus propias reglas.
+
+```bash
+docker compose exec backend jsi matching evaluate            # --force para recalcular todo
+docker compose exec backend jsi matching ranking --limit 20
+docker compose exec backend jsi matching export-pending data/private/paquete.txt --limit 5
+docker compose exec backend jsi matching import data/private/respuesta.json --tool claude
+```
 
 ### Problemas frecuentes
 

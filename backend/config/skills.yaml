@@ -1,0 +1,186 @@
+# Skill and role dictionary for the deterministic matching engine (docs/SCORING.md §2).
+#
+# - skills: canonical name -> family + aliases. Aliases are matched as whole words on folded
+#   text (lowercase, no accents). Two skills of the same family count as "partial" evidence
+#   for each other (e.g. Jira vs. Azure Boards).
+# - roles: role families detected in posting titles, target roles and the north star. `cv_tags`
+#   link a family to the focus tags of the base CVs.
+#
+# General domain knowledge only: no personal data. Bump `version` when changing it, so
+# evaluations made with the previous dictionary are recomputed.
+version: 2
+
+skills:
+  # --- programming languages ---
+  Python: { family: programming_language, aliases: [python, python3] }
+  JavaScript: { family: programming_language, aliases: [javascript, js, ecmascript] }
+  TypeScript: { family: programming_language, aliases: [typescript] }
+  Java: { family: programming_language, aliases: [java] }
+  C#: { family: programming_language, aliases: ["c#", csharp, "c sharp"] }
+  PHP: { family: programming_language, aliases: [php] }
+  Ruby: { family: programming_language, aliases: [ruby] }
+  Go: { family: programming_language, aliases: [golang] }
+  Kotlin: { family: programming_language, aliases: [kotlin] }
+  Swift: { family: programming_language, aliases: [swift] }
+  Rust: { family: programming_language, aliases: [rust] }
+  Scala: { family: programming_language, aliases: [scala] }
+  C++: { family: programming_language, aliases: ["c++", cpp] }
+  SQL: { family: data_query, aliases: [sql, "t-sql", "pl/sql", plsql] }
+  HTML/CSS: { family: frontend, aliases: [html, html5, css, css3, sass, scss] }
+
+  # --- frameworks ---
+  Django: { family: backend_framework, aliases: [django] }
+  FastAPI: { family: backend_framework, aliases: [fastapi] }
+  Flask: { family: backend_framework, aliases: [flask] }
+  Laravel: { family: backend_framework, aliases: [laravel] }
+  CakePHP: { family: backend_framework, aliases: [cakephp] }
+  Ruby on Rails: { family: backend_framework, aliases: ["ruby on rails", rails, ror] }
+  Node.js: { family: backend_framework, aliases: [node, nodejs, "node.js", express, expressjs, nestjs] }
+  Spring: { family: backend_framework, aliases: [spring, "spring boot", springboot] }
+  .NET: { family: backend_framework, aliases: [".net", dotnet, "asp.net", ".net core"] }
+  React: { family: frontend, aliases: [react, reactjs, "react.js", nextjs, "next.js"] }
+  Angular: { family: frontend, aliases: [angular, angularjs] }
+  Vue: { family: frontend, aliases: [vue, vuejs, "vue.js", nuxt] }
+  Bootstrap: { family: frontend, aliases: [bootstrap] }
+  Tailwind CSS: { family: frontend, aliases: [tailwind, tailwindcss] }
+
+  # --- data and databases ---
+  PostgreSQL: { family: database, aliases: [postgresql, postgres] }
+  MySQL: { family: database, aliases: [mysql, mariadb] }
+  SQL Server: { family: database, aliases: ["sql server", mssql] }
+  Oracle: { family: database, aliases: [oracle] }
+  MongoDB: { family: database, aliases: [mongodb, mongo] }
+  Redis: { family: database, aliases: [redis] }
+  Elasticsearch: { family: database, aliases: [elasticsearch, opensearch] }
+  Power BI: { family: bi, aliases: ["power bi", powerbi] }
+  Tableau: { family: bi, aliases: [tableau] }
+  Looker: { family: bi, aliases: [looker, "looker studio"] }
+  Excel: { family: bi, aliases: [excel, "google sheets", spreadsheets, "hojas de calculo"] }
+  Data analysis: { family: bi, aliases: ["data analysis", "analisis de datos", "data analytics"] }
+
+  # --- APIs and architecture ---
+  REST APIs: { family: api, aliases: ["api rest", "apis rest", "rest api", "rest apis", restful, "web services", "servicios web"] }
+  GraphQL: { family: api, aliases: [graphql] }
+  Microservices: { family: architecture, aliases: [microservices, microservicios] }
+  UML: { family: modeling, aliases: [uml, "diagramas de secuencia", "casos de uso", "use cases", "use case"] }
+  BPMN: { family: modeling, aliases: [bpmn, "modelado de procesos", "process modeling", "process mapping"] }
+
+  # --- cloud and devops ---
+  AWS: { family: cloud, aliases: [aws, "amazon web services"] }
+  Azure: { family: cloud, aliases: [azure] }
+  GCP: { family: cloud, aliases: [gcp, "google cloud"] }
+  Docker: { family: devops, aliases: [docker, containers, contenedores] }
+  Kubernetes: { family: devops, aliases: [kubernetes, k8s] }
+  Terraform: { family: devops, aliases: [terraform] }
+  CI/CD: { family: devops, aliases: ["ci/cd", "ci cd", "continuous integration", "integracion continua", "github actions", "gitlab ci", jenkins] }
+  Git: { family: version_control, aliases: [git, github, gitlab, bitbucket] }
+  Linux: { family: devops, aliases: [linux, bash, shell] }
+
+  # --- testing and quality ---
+  Software testing: { family: testing, aliases: [testing, "software testing", "pruebas de software", "quality assurance", qa, "control de calidad", tester] }
+  Test automation: { family: testing, aliases: ["test automation", "automatizacion de pruebas", "automated testing", "pruebas automatizadas"] }
+  Selenium: { family: testing_tool, aliases: [selenium, webdriver] }
+  Cypress: { family: testing_tool, aliases: [cypress] }
+  Playwright: { family: testing_tool, aliases: [playwright] }
+  Postman: { family: testing_tool, aliases: [postman] }
+  JMeter: { family: testing_tool, aliases: [jmeter, "load testing", "pruebas de carga", "performance testing"] }
+  API testing: { family: testing, aliases: ["api testing", "pruebas de api", "pruebas api"] }
+  Test design: { family: testing, aliases: ["test cases", "casos de prueba", "test plan", "plan de pruebas", "test design", "diseno de pruebas"] }
+  ISTQB: { family: testing, aliases: [istqb] }
+
+  # --- agile and delivery ---
+  Scrum: { family: agile, aliases: [scrum] }
+  Kanban: { family: agile, aliases: [kanban] }
+  Agile: { family: agile, aliases: [agile, agil, agiles, "metodologias agiles", "agile methodologies", "marcos agiles"] }
+  SAFe: { family: agile, aliases: ["scaled agile", "safe agile", "safe framework"] }
+  Extreme Programming: { family: agile, aliases: ["extreme programming"] }
+  Lean: { family: agile, aliases: ["lean startup", "lean inception", "lean management", "metodologia lean", "lean methodology"] }
+  Design Thinking: { family: product, aliases: ["design thinking"] }
+  Facilitation: { family: soft, aliases: [facilitation, facilitacion, "facilitar ceremonias", "facilitating ceremonies", ceremonies, ceremonias] }
+
+  # --- product and analysis ---
+  Product Ownership: { family: product, aliases: ["product owner", "product ownership", "backlog management", "gestion del backlog", "product backlog", "backlog"] }
+  Product management: { family: product, aliases: ["product management", "gestion de producto", roadmap, "product discovery"] }
+  User stories: { family: analysis, aliases: ["user stories", "historias de usuario", "acceptance criteria", "criterios de aceptacion"] }
+  Requirements analysis: { family: analysis, aliases: ["requirements analysis", "analisis de requerimientos", "relevamiento", "relevamiento de requerimientos", "requirements gathering", "levantamiento de requerimientos", "requirements elicitation", "elicitacion", "analisis funcional", "functional analysis"] }
+  Business analysis: { family: analysis, aliases: ["business analysis", "analisis de negocio", "business requirements"] }
+  Process improvement: { family: analysis, aliases: ["process improvement", "mejora de procesos", "mejora continua", "continuous improvement"] }
+  Documentation: { family: analysis, aliases: [documentation, documentacion, "documentacion funcional", "functional specifications", "especificaciones funcionales"] }
+  UX/UI: { family: product, aliases: ["ux", "ui", "ux/ui", "ui/ux", "user experience", "experiencia de usuario", figma, prototyping, prototipado] }
+
+  # --- project management ---
+  Project management: { family: project_management, aliases: ["project management", "gestion de proyectos", "administracion de proyectos", "project planning", "planificacion de proyectos"] }
+  PMP: { family: project_management, aliases: [pmp, pmbok, "pmi"] }
+  Risk management: { family: project_management, aliases: ["risk management", "gestion de riesgos"] }
+  Stakeholder management: { family: project_management, aliases: ["stakeholder management", "gestion de stakeholders", stakeholders] }
+  Budgeting: { family: project_management, aliases: [budget, budgeting, presupuesto, presupuestos] }
+
+  # --- tools ---
+  Jira: { family: work_tracking, aliases: [jira] }
+  Confluence: { family: documentation_tool, aliases: [confluence, notion] }
+  Azure DevOps: { family: work_tracking, aliases: ["azure devops", "azure boards", tfs] }
+  Trello: { family: work_tracking, aliases: [trello, asana, "monday.com", clickup] }
+  Miro: { family: collaboration_tool, aliases: [miro, mural] }
+
+  # --- AI and data science ---
+  Generative AI: { family: ai, aliases: ["generative ai", "genai", "ia generativa", llm, llms, "large language models", "prompt engineering", "ingenieria de prompts", chatgpt, "openai", "claude", "gpt"] }
+  Machine learning: { family: ai, aliases: ["machine learning", "aprendizaje automatico", ml, "deep learning", "redes neuronales", "neural networks"] }
+  RAG: { family: ai, aliases: [rag, "retrieval augmented generation", "vector database", "vector databases", embeddings] }
+  AI agents: { family: ai, aliases: ["ai agents", "agentes de ia", "agentic", langchain, langgraph, "llamaindex"] }
+  Computer vision: { family: ai, aliases: ["computer vision", "vision por computadora", "procesamiento de imagenes", "image processing", opencv] }
+  Pandas: { family: ai, aliases: [pandas, numpy, "scikit-learn", sklearn] }
+
+  # --- soft skills (only explicit mentions) ---
+  Leadership: { family: soft, aliases: [leadership, liderazgo, "liderar equipos", "team leadership", "people management"] }
+  Communication: { family: soft, aliases: ["communication skills", "habilidades de comunicacion", "comunicacion efectiva", "excellent communication", "strong communication"] }
+  Teaching: { family: soft, aliases: [docencia, teaching, mentoring, mentoria, "dictado de clases"] }
+  Change management: { family: soft, aliases: ["change management", "gestion del cambio", "gestion al cambio"] }
+
+  # --- domains ---
+  Healthcare: { family: domain, aliases: [healthcare, "health care", "sector salud", "health tech", healthtech, "sistemas de salud", "gestion sanitaria"] }
+  Fintech: { family: domain, aliases: [fintech, banking, banca, "medios de pago", "payments industry"] }
+  E-commerce: { family: domain, aliases: [ecommerce, "e-commerce", retail] }
+  Research: { family: domain, aliases: ["academic research", "investigacion academica", "investigacion cientifica"] }
+  Technical debt: { family: domain, aliases: ["technical debt", "deuda tecnica"] }
+
+roles:
+  business_analysis:
+    label: Análisis funcional / de negocio
+    title_patterns: ["business analyst", "analista funcional", "analista de negocio", "functional analyst", "analista de sistemas", "systems analyst", "requirements analyst", "analista de requerimientos", "business systems analyst", "\\bba\\b"]
+    goal_keywords: ["analisis funcional", "analisis de negocio", "business analys", "analista funcional", "analisis"]
+    cv_tags: [business-analysis]
+  product:
+    label: Producto (Product Owner / Manager / Analyst)
+    title_patterns: ["product owner", "product manager", "product analyst", "\\bpo\\b", "analista de producto", "gerente de producto"]
+    goal_keywords: ["product owner", "producto", "product manager", "product analyst"]
+    cv_tags: [product, product-owner]
+  agile:
+    label: Scrum Master / Agile Coach
+    title_patterns: ["scrum master", "agile coach", "agile delivery", "agilista", "coach agil", "delivery lead"]
+    goal_keywords: ["scrum master", "agile coach", "agilidad", "agil"]
+    cv_tags: [agile, scrum-master]
+  project_management:
+    label: Gestión de proyectos
+    title_patterns: ["project manager", "gerente de proyecto", "jefe de proyecto", "lider de proyecto", "project lead", "program manager", "delivery manager", "\\bpmo\\b", "project coordinator", "coordinador de proyectos", "technical program manager"]
+    goal_keywords: ["gestion de proyectos", "project manag", "gestion"]
+    cv_tags: [project-management]
+  qa:
+    label: Testing / QA
+    title_patterns: ["\\bqa\\b", "quality assurance", "tester", "testing", "test analyst", "analista de pruebas", "analista qa", "sdet", "quality engineer", "test engineer"]
+    goal_keywords: ["testing", "calidad", "qa"]
+    cv_tags: [qa, testing]
+  ai_engineering:
+    label: Ingeniería de IA
+    title_patterns: ["ai engineer", "ml engineer", "machine learning engineer", "llm engineer", "applied ai", "ai applied", "ingeniero de ia", "ai developer", "prompt engineer", "data scientist"]
+    goal_keywords: ["inteligencia artificial", "ia aplicada", "applied ai", "machine learning"]
+    cv_tags: [ai]
+  software_engineering:
+    label: Desarrollo de software
+    title_patterns: ["developer", "desarrollador", "software engineer", "ingeniero de software", "programador", "backend", "back end", "frontend", "front end", "full stack", "fullstack", "web engineer", "engineer"]
+    goal_keywords: ["desarrollo de software", "desarrollo puro", "desarrollador", "programacion", "software engineer", "software development"]
+    cv_tags: [software-engineering, backend, full-stack, programming]
+  teaching:
+    label: Docencia
+    title_patterns: ["docente", "profesor", "teacher", "instructor", "lecturer", "tutor", "ayudante de catedra"]
+    goal_keywords: ["docencia", "docente", "ensenanza"]
+    cv_tags: [teaching]
